@@ -1,0 +1,105 @@
+#!/bin/busybox sh
+# SPDX-License-Identifier: Apache-2.0
+#
+# Bring-up system for a mainline kernel on the HELLO. Runs from RAM; touches no storage except an
+# optional log on a microSD card that carries a file named HELLO-TEST-CARD.
+#
+# What it offers, once Ethernet has an address from DHCP:
+#   telnet port 23 (root shell), http port 80: /cgi-bin/status (system report and kernel log)
+#   and /cgi-bin/pstore (log of the previous run, if it crashed and left one in RAM).
+#
+# Self-recovery, so a test never needs someone at the device:
+#   - the watchdog armed by the boot loader is fed from here, so a hung userspace resets the board;
+#   - without a telnet login within 15 minutes, or after 60 minutes without one, it restarts with
+#     the reboot command "loader", which the stock bootloader answers by waiting in its USB mode
+#     (where the next test can be started).
+
+/bin/busybox mkdir -p /proc /sys /dev /tmp /mnt /www/cgi-bin /etc /sys/fs/pstore
+/bin/busybox mount -t proc proc /proc
+/bin/busybox mount -t sysfs sysfs /sys
+/bin/busybox mount -t devtmpfs devtmpfs /dev
+/bin/busybox --install -s /bin
+export PATH=/bin
+mount -t pstore pstore /sys/fs/pstore 2>/dev/null
+hostname hello
+say() { echo "$*" > /dev/tty1 2>/dev/null; echo "$*" > /dev/kmsg 2>/dev/null; }
+say "=== HELLO mainline test boot: $(uname -r) ==="
+
+# watchdog: keep feeding it as long as userspace is alive
+[ -c /dev/watchdog ] && watchdog -t 5 -T 60 /dev/watchdog
+
+ifconfig lo up
+
+cat > /www/cgi-bin/status <<'CGI'
+#!/bin/sh
+echo "Content-Type: text/plain"; echo
+echo "== uname"; uname -a
+echo "== uptime"; cat /proc/uptime
+echo "== cmdline"; cat /proc/cmdline
+echo "== meminfo"; head -3 /proc/meminfo
+echo "== cpuinfo"; grep -E "processor|Hardware|model name" /proc/cpuinfo
+echo "== partitions"; cat /proc/partitions
+echo "== net"; ifconfig -a
+echo "== i2c devices"; for d in /sys/bus/i2c/devices/*; do echo "$d $(cat $d/name 2>/dev/null)"; done
+echo "== regulators"; for r in /sys/class/regulator/regulator.*; do echo "$(cat $r/name) $(cat $r/microvolts 2>/dev/null) $(cat $r/state 2>/dev/null)"; done
+echo "== drm"; for c in /sys/class/drm/card*-*; do echo "$c $(cat $c/status 2>/dev/null) $(head -1 $c/modes 2>/dev/null)"; done
+echo "== thermal"; for z in /sys/class/thermal/thermal_zone*; do echo "$(cat $z/type 2>/dev/null) $(cat $z/temp 2>/dev/null)"; done
+echo "== clocks (enabled, top 60 by rate)"; awk 'NR>2 && $2>0 {print $1, $2, $5}' /sys/kernel/debug/clk/clk_summary 2>/dev/null | sort -k3 -n -r | head -60
+echo "== deferred probes"; cat /sys/kernel/debug/devices_deferred 2>/dev/null
+echo "== dmesg"; dmesg
+CGI
+cat > /www/cgi-bin/pstore <<'CGI'
+#!/bin/sh
+echo "Content-Type: text/plain"; echo
+for f in /sys/fs/pstore/*; do [ -f "$f" ] && { echo "==== $f"; cat "$f"; }; done
+CGI
+chmod +x /www/cgi-bin/status /www/cgi-bin/pstore
+mount -t debugfs debugfs /sys/kernel/debug 2>/dev/null
+echo '<a href="/cgi-bin/status">status</a> <a href="/cgi-bin/pstore">pstore</a>' > /www/index.html
+
+cat > /etc/udhcpc.script <<'DH'
+#!/bin/sh
+case "$1" in
+  deconfig) ifconfig $interface 0.0.0.0 up ;;
+  bound|renew) ifconfig $interface $ip netmask ${subnet:-255.255.255.0} up
+               [ -n "$router" ] && route add default gw ${router%% *} 2>/dev/null
+               echo "network: $interface $ip" > /dev/tty1 2>/dev/null ;;
+esac
+DH
+chmod +x /etc/udhcpc.script
+
+# a telnet login marks the run as watched
+cat > /bin/hello-login <<'LG'
+#!/bin/sh
+touch /tmp/watched
+exec /bin/sh -l
+LG
+chmod +x /bin/hello-login
+
+( i=0; while [ $i -lt 30 ]; do [ -e /sys/class/net/eth0 ] && break; sleep 1; i=$((i+1)); done
+  ifconfig eth0 up 2>/dev/null; udhcpc -i eth0 -b -S -s /etc/udhcpc.script -x hostname:hello-mainline >/dev/null 2>&1 ) &
+telnetd -l /bin/hello-login -p 23
+httpd -p 80 -h /www
+
+# optional: leave a log on a microSD card that carries the marker file
+( sleep 25
+  for d in /dev/mmcblk*p1; do
+    [ -b "$d" ] || continue
+    if mount "$d" /mnt 2>/dev/null; then
+      [ -f /mnt/HELLO-TEST-CARD ] && { dmesg > /mnt/hello-dmesg.txt; ifconfig -a > /mnt/hello-net.txt; sync; }
+      umount /mnt
+    fi
+  done ) &
+
+# self-recovery deadline
+( sleep 900
+  while true; do
+    if [ ! -e /tmp/watched ] || [ -n "$(find /tmp/watched -mmin +60 2>/dev/null)" ]; then
+      say "no telnet login: restarting into the bootloader USB mode"
+      sync; /bin/reboot-to loader
+    fi
+    sleep 60
+  done ) &
+
+say "init done; telnet port 23, http port 80"
+while true; do setsid cttyhack sh 2>/dev/null || sleep 5; done
