@@ -54,6 +54,7 @@ version. Open an issue. Do not post serial numbers, MAC addresses or Wi-Fi detai
 ## Repository layout
 
     docs/hardware.md        what is inside, ports, flashing mode
+    docs/wiring.md          buses, GPIOs and power rails, for kernel work
     docs/backup.md          full eMMC backup over USB
     docs/stock-adb.md       ADB, root and a normal launcher on the stock system
     docs/android-port.md    the Android 17 port: plan, status, app compatibility

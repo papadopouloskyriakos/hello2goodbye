@@ -24,7 +24,10 @@ the public FCC filing. "Verified" means seen on that unit on the date given.
 There is no speaker (sound goes out over HDMI) and no battery. The lens tilt is manual.
 
 The "array of four microphones" from the marketing is not visible to software: Android sees a
-single mono channel.
+single mono channel. The board appears to carry a microphone front-end module that combines
+the capsules before the codec; see [wiring.md](wiring.md#audio).
+
+For buses, GPIO assignments and power rails see [wiring.md](wiring.md).
 
 ## Rear panel
 
