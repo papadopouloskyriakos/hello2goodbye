@@ -15,6 +15,19 @@ diff -ruN a/arch/arm/cpu/armv7/start.S b/arch/arm/cpu/armv7/start.S
  	/* Allow the board to save important registers */
  	b	save_boot_params
  save_boot_params_ret:
+diff -ruN a/arch/arm/dts/rk3288-firefly-u-boot.dtsi b/arch/arm/dts/rk3288-firefly-u-boot.dtsi
+--- a/arch/arm/dts/rk3288-firefly-u-boot.dtsi
++++ b/arch/arm/dts/rk3288-firefly-u-boot.dtsi
+@@ -79,3 +79,9 @@
+ &sdmmc_pwr {
+ 	bootph-pre-ram;
+ };
++
++/* HELLO: the OTG port must not drive 5 V; it is cabled to a PC for USB download and fastboot. */
++&vcc_otg_5v {
++	/delete-property/ regulator-always-on;
++	/delete-property/ regulator-boot-on;
++};
 diff -ruN a/arch/arm/lib/crt0.S b/arch/arm/lib/crt0.S
 --- a/arch/arm/lib/crt0.S
 +++ b/arch/arm/lib/crt0.S

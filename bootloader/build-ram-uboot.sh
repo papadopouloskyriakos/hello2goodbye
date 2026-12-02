@@ -10,11 +10,15 @@
 # Needs: Linux x86_64, make, gcc-arm-linux-gnueabihf, bison, flex, swig, python3 with
 # setuptools and pyelftools, libssl-dev, libgnutls28-dev, uuid-dev, device-tree-compiler, curl.
 #
-# Usage: build-ram-uboot.sh [output-directory]
+# Usage: build-ram-uboot.sh [--sd-boot] [output-directory]
+#   default:   U-Boot waits for fastboot on USB (for loading kernels over the cable)
+#   --sd-boot: U-Boot boots /extlinux/extlinux.conf from the microSD card (android/write-sd-card.sh)
 set -euo pipefail
 
+mode=fastboot; [ "${1:-}" = --sd-boot ] && { mode=sd; shift; }
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 out=$(realpath -m "${1:-$here/out}")
+[ $mode = sd ] && out=$(realpath -m "${1:-$here/out-sd}")
 work="$out/work"
 jobs=$(nproc)
 
@@ -38,6 +42,11 @@ fi
 # 2. Configure and build
 make -C u-boot CROSS_COMPILE=arm-linux-gnueabihf- O="$work/build" firefly-rk3288_defconfig >/dev/null
 u-boot/scripts/kconfig/merge_config.sh -m -O "$work/build" "$work/build/.config" "$here/hello-ram.config" >/dev/null
+if [ $mode = sd ]; then
+    u-boot/scripts/config --file "$work/build/.config" --set-str BOOTCOMMAND \
+        "echo HELLO U-Boot: booting from the microSD card; setenv boot_targets mmc1; bootflow scan -lb; fastboot usb 0" \
+        --set-val BOOTDELAY 2
+fi
 make -C u-boot CROSS_COMPILE=arm-linux-gnueabihf- O="$work/build" olddefconfig >/dev/null
 make -C u-boot -j"$jobs" CROSS_COMPILE=arm-linux-gnueabihf- O="$work/build" >/dev/null
 
