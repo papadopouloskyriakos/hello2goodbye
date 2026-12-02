@@ -1,0 +1,20 @@
+Applies on top of the Firefly-RK3288 port's patches/connectivity/0001-firefly-arm32-bpf-compat.patch
+(in packages/modules/Connectivity): enables its ARM32 BPF compatibility mode on the HELLO too.
+Without it NetBpfLoad stops Android 17 on a 32-bit 6.x kernel ("bpfloader-failed").
+
+--- a/bpf/loader/NetBpfLoad.cpp
++++ b/bpf/loader/NetBpfLoad.cpp
+@@ -122,8 +122,11 @@
+ static bool fireflyArm32BpfCompat() {
+ #if defined(__arm__) && !defined(__aarch64__)
+     static const bool enabled = isArm() && isKernel32Bit() && isUserdebug &&
+-            GetProperty("ro.hardware", "") == "fireflyrk3288" &&
+-            GetProperty("ro.product.device", "") == "rk3288";
++            ((GetProperty("ro.hardware", "") == "fireflyrk3288" &&
++              GetProperty("ro.product.device", "") == "rk3288") ||
++             // Solaborate HELLO: the same RK3288 ARM32 kernel and userspace
++             (GetProperty("ro.hardware", "") == "hello" &&
++              GetProperty("ro.product.device", "") == "hello"));
+     return enabled;
+ #else
+     return false;

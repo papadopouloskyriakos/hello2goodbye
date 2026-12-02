@@ -13,6 +13,10 @@
 # Usage: build-ram-uboot.sh [--sd-boot | --sd-reader] [output-directory]
 #   default:     U-Boot waits for fastboot on USB (for loading kernels over the cable)
 #   --sd-boot:   U-Boot boots /extlinux/extlinux.conf from the microSD card (android/write-sd-card.sh)
+# Environment: HELLO_NETCONSOLE=<ip of a PC on the same network> sends U-Boot's console to UDP port
+# 6666 of that PC as well (U-Boot takes an address by DHCP), and passes the kernel a netconsole
+# setting for the same port through ${hello_kernel_debug}, which the card's extlinux.conf appends.
+# Receive it with `socat -u udp-recv:6666 -` or `nc -u -l 6666`.
 #   --sd-reader: U-Boot offers the microSD card in the HELLO to the PC as a USB disk, so a card
 #                can be written without taking it out (the eMMC is never offered); when the PC
 #                ejects the disk, U-Boot boots the card
@@ -52,13 +56,19 @@ make -C u-boot CROSS_COMPILE=arm-linux-gnueabihf- O="$work/build" firefly-rk3288
 u-boot/scripts/kconfig/merge_config.sh -m -O "$work/build" "$work/build/.config" "$here/hello-ram.config" >/dev/null
 if [ $mode = sd ]; then
     u-boot/scripts/config --file "$work/build/.config" --set-str BOOTCOMMAND \
-        "echo HELLO U-Boot: booting from the microSD card; mmc dev 1; mmc rescan; setenv boot_targets mmc1; bootflow scan -lb; fastboot usb 0" \
+        "echo HELLO U-Boot: booting from the microSD card; mmc dev 1; mmc rescan; part list mmc 1; sysboot mmc 1:1 any \${scriptaddr} /extlinux/extlinux.conf; fastboot usb 0" \
         --set-val BOOTDELAY 2
 fi
 if [ $mode = ums ]; then
     # mmc 1 is the microSD slot (sdmmc); mmc 0, the eMMC, is not exported
     u-boot/scripts/config --file "$work/build/.config" --set-str BOOTCOMMAND \
-        "echo HELLO U-Boot: offering the microSD card as a USB disk, eject it to boot it; mmc dev 1; ums 0 mmc 1; mmc rescan; setenv boot_targets mmc1; bootflow scan -lb; fastboot usb 0"
+        "echo HELLO U-Boot: offering the microSD card as a USB disk, eject it to boot it; mmc dev 1; ums 0 mmc 1; mmc rescan; part list mmc 1; sysboot mmc 1:1 any \${scriptaddr} /extlinux/extlinux.conf; fastboot usb 0"
+fi
+if [ -n "${HELLO_NETCONSOLE:-}" ]; then
+    u-boot/scripts/config --file "$work/build/.config" --enable NETCONSOLE
+    cmd=$(sed -n 's/^CONFIG_BOOTCOMMAND="\(.*\)"$/\1/p' "$work/build/.config")
+    u-boot/scripts/config --file "$work/build/.config" --set-str BOOTCOMMAND \
+        "setenv autoload no; dhcp; setenv ncip $HELLO_NETCONSOLE; setenv stdout \${stdout},nc; setenv stderr \${stderr},nc; setenv hello_kernel_debug loglevel=8 netconsole=6665@\${ipaddr}/eth0,6666@$HELLO_NETCONSOLE/; version; $cmd"
 fi
 make -C u-boot CROSS_COMPILE=arm-linux-gnueabihf- O="$work/build" olddefconfig >/dev/null
 make -C u-boot -j"$jobs" CROSS_COMPILE=arm-linux-gnueabihf- O="$work/build" >/dev/null
