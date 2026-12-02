@@ -10,15 +10,23 @@
 # Needs: Linux x86_64, make, gcc-arm-linux-gnueabihf, bison, flex, swig, python3 with
 # setuptools and pyelftools, libssl-dev, libgnutls28-dev, uuid-dev, device-tree-compiler, curl.
 #
-# Usage: build-ram-uboot.sh [--sd-boot] [output-directory]
-#   default:   U-Boot waits for fastboot on USB (for loading kernels over the cable)
-#   --sd-boot: U-Boot boots /extlinux/extlinux.conf from the microSD card (android/write-sd-card.sh)
+# Usage: build-ram-uboot.sh [--sd-boot | --sd-reader] [output-directory]
+#   default:     U-Boot waits for fastboot on USB (for loading kernels over the cable)
+#   --sd-boot:   U-Boot boots /extlinux/extlinux.conf from the microSD card (android/write-sd-card.sh)
+#   --sd-reader: U-Boot offers the microSD card in the HELLO to the PC as a USB disk, so a card
+#                can be written without taking it out (the eMMC is never offered); when the PC
+#                ejects the disk, U-Boot boots the card
 set -euo pipefail
 
-mode=fastboot; [ "${1:-}" = --sd-boot ] && { mode=sd; shift; }
+mode=fastboot
+case "${1:-}" in
+    --sd-boot) mode=sd; shift ;;
+    --sd-reader) mode=ums; shift ;;
+esac
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 out=$(realpath -m "${1:-$here/out}")
 [ $mode = sd ] && out=$(realpath -m "${1:-$here/out-sd}")
+[ $mode = ums ] && out=$(realpath -m "${1:-$here/out-sd-reader}")
 work="$out/work"
 jobs=$(nproc)
 
@@ -46,6 +54,11 @@ if [ $mode = sd ]; then
     u-boot/scripts/config --file "$work/build/.config" --set-str BOOTCOMMAND \
         "echo HELLO U-Boot: booting from the microSD card; setenv boot_targets mmc1; bootflow scan -lb; fastboot usb 0" \
         --set-val BOOTDELAY 2
+fi
+if [ $mode = ums ]; then
+    # mmc 1 is the microSD slot (sdmmc); mmc 0, the eMMC, is not exported
+    u-boot/scripts/config --file "$work/build/.config" --set-str BOOTCOMMAND \
+        "echo HELLO U-Boot: offering the microSD card as a USB disk, eject it to boot it; mmc dev 1; ums 0 mmc 1; setenv boot_targets mmc1; bootflow scan -lb; fastboot usb 0"
 fi
 make -C u-boot CROSS_COMPILE=arm-linux-gnueabihf- O="$work/build" olddefconfig >/dev/null
 make -C u-boot -j"$jobs" CROSS_COMPILE=arm-linux-gnueabihf- O="$work/build" >/dev/null

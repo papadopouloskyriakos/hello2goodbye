@@ -177,6 +177,45 @@ diff -ruN a/common/spl/spl.c b/common/spl/spl.c
  	typedef void __noreturn (*image_entry_noargs_t)(void);
  
  	image_entry_noargs_t image_entry =
+diff -ruN a/drivers/usb/gadget/f_mass_storage.c b/drivers/usb/gadget/f_mass_storage.c
+--- a/drivers/usb/gadget/f_mass_storage.c
++++ b/drivers/usb/gadget/f_mass_storage.c
+@@ -1314,6 +1314,9 @@
+ }
+ 
+ 
++/* set when the host ejects the medium: ends "ums" so the boot command can go on */
++static int fsg_ejected;
++
+ static int do_start_stop(struct fsg_common *common)
+ {
+ 	struct fsg_lun	*curlun = &common->luns[common->lun];
+@@ -1325,6 +1328,12 @@
+ 		return -EINVAL;
+ 	}
+ 
++	/* START STOP UNIT with LoEj set and Start clear: eject */
++	if ((common->cmnd[4] & 0x03) == 0x02) {
++		fsg_lun_fsync_sub(curlun);
++		fsg_ejected = 1;
++	}
++
+ 	return 0;
+ }
+ 
+@@ -2427,6 +2436,12 @@
+ 
+ 		if (!exception_in_progress(common))
+ 			common->state = FSG_STATE_IDLE;
++
++		if (fsg_ejected) {
++			fsg_ejected = 0;
++			puts("\rUSB disk ejected by the host\n");
++			return -EIO;
++		}
+ 	} while (0);
+ 
+ 	common->thread_task = NULL;
 diff -ruN a/include/hello_cp.h b/include/hello_cp.h
 --- /dev/null
 +++ b/include/hello_cp.h
