@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: Apache-2.0
+HELLO_DEVICE_PATH := device/solaborate/hello
+FIREFLY_DEVICE_PATH := device/firefly/rk3288
+
+PRODUCT_SHIPPING_API_LEVEL := 37
+PRODUCT_USE_DYNAMIC_PARTITIONS := false
+PRODUCT_BUILD_SUPER_PARTITION := false
+PRODUCT_BUILD_BOOT_IMAGE := true
+PRODUCT_BUILD_RAMDISK_IMAGE := true
+PRODUCT_BUILD_VENDOR_BOOT_IMAGE := false
+PRODUCT_BUILD_INIT_BOOT_IMAGE := false
+PRODUCT_BUILD_RECOVERY_IMAGE := false
+PRODUCT_BUILD_USERDATA_IMAGE := true
+PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS := false
+
+PRODUCT_PACKAGES += \
+    init_first_stage \
+    ramdisk-build.prop \
+    toolbox_ramdisk \
+    init.zygote32.rc
+
+PRODUCT_COPY_FILES += \
+    $(HELLO_DEVICE_PATH)/prebuilts/zImage:kernel \
+    $(HELLO_DEVICE_PATH)/init/fstab.hello:$(TARGET_COPY_OUT_RAMDISK)/fstab.hello \
+    $(HELLO_DEVICE_PATH)/init/fstab.hello:$(TARGET_COPY_OUT_VENDOR)/etc/fstab.hello \
+    $(HELLO_DEVICE_PATH)/init/init.hello.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hw/init.hello.rc \
+    $(HELLO_DEVICE_PATH)/init/ueventd.hello.rc:$(TARGET_COPY_OUT_VENDOR)/etc/ueventd.rc \
+    $(HELLO_DEVICE_PATH)/permissions/hello-hardware.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/hello-hardware.xml
+
+# 1920x1080 at 240 dpi = 1280x720 dp: apps see a large-screen tablet and use their tablet
+# layouts; text stays readable across a room.
+PRODUCT_VENDOR_PROPERTIES += \
+    ro.zygote=zygote32 \
+    ro.sf.lcd_density=240 \
+    persist.sys.usb.config=adb \
+    ro.com.android.dataroaming=false \
+    ro.config.batteryless=true
+
+PRODUCT_PACKAGES += \
+    android.hardware.health-service.example \
+    android.hardware.power-service.example \
+    android.hardware.memtrack-service.example \
+    android.hardware.lights-service.example \
+    android.hardware.security.keymint-service.nonsecure \
+    com.android.hardware.gatekeeper.nonsecure \
+    android.hardware.audio.service-aidl.firefly \
+    android.hardware.audio.effect.service-aidl.firefly \
+    tinyplay \
+    tinymix \
+    tinypcminfo \
+    tinycap
+
+# Codec2 service with FFmpeg and the RK3288 hardware decoder (from the Firefly port)
+PRODUCT_PACKAGES += \
+    android.hardware.media.c2-service-firefly \
+    firefly-vpu-probe \
+    firefly-hwdecode
+PRODUCT_COPY_FILES += \
+    $(FIREFLY_DEVICE_PATH)/media/media_codecs.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs.xml \
+    $(FIREFLY_DEVICE_PATH)/media/media_codecs_firefly.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_firefly.xml
+
+$(call inherit-product, $(SRC_TARGET_DIR)/product/updatable_apex.mk)
+$(call inherit-product, frameworks/native/build/tablet-7in-hdpi-1024-dalvik-heap.mk)
+$(call inherit-product, $(FIREFLY_DEVICE_PATH)/graphics/graphics.mk)
+
+DEVICE_PACKAGE_OVERLAYS += $(HELLO_DEVICE_PATH)/overlay
+PRODUCT_AAPT_CONFIG := normal large xlarge hdpi xhdpi
+PRODUCT_AAPT_PREF_CONFIG := hdpi
+
+PRODUCT_SYSTEM_PROPERTIES += ro.adb.secure=1
+PRODUCT_PRODUCT_PROPERTIES += ro.setupwizard.mode=DISABLED
+
+PRODUCT_COPY_FILES += \
+    $(FIREFLY_DEVICE_PATH)/audio/audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_policy_configuration.xml \
+    $(FIREFLY_DEVICE_PATH)/audio/audio_effects_config.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_effects_config.xml \
+    frameworks/av/services/audiopolicy/config/r_submix_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/r_submix_audio_policy_configuration.xml \
+    frameworks/av/services/audiopolicy/config/audio_policy_volumes.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_policy_volumes.xml \
+    frameworks/av/services/audiopolicy/config/default_volume_tables.xml:$(TARGET_COPY_OUT_VENDOR)/etc/default_volume_tables.xml \
+    $(FIREFLY_DEVICE_PATH)/remote/gpio_ir_recv.kl:$(TARGET_COPY_OUT_VENDOR)/usr/keylayout/gpio_ir_recv.kl
+
+# Fixed landscape: the HELLO always drives a TV.
+PRODUCT_SYSTEM_PROPERTIES += \
+    persist.sys.rotation=landscape \
+    ro.surface_flinger.primary_display_orientation=ORIENTATION_0 \
+    persist.device_config.activity_manager.max_cached_processes=8 \
+    persist.device_config.activity_manager.max_phantom_processes=16
+
+# Device-specific files taken from the owner's own stock backup (Wi-Fi firmware and calibration);
+# see android/extract-files.sh. Not distributed.
+$(call inherit-product-if-exists, vendor/solaborate/hello/hello-vendor.mk)

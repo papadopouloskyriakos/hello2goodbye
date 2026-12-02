@@ -15,7 +15,9 @@ docs/fcc/*.pdf
 
 # Build output of the bootloader and kernel scripts
 bootloader/out/
+bootloader/out-sd/
 kernel/out/
+kernel/out-android/
 
 # Built helper binaries
 scripts/alsatool/alsatool

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<resources>
+    <!-- Driven with a mouse or air-mouse remote: keep Back/Home/Recents on screen. -->
+    <bool name="config_showNavigationBar">true</bool>
+    <bool name="config_voice_capable">false</bool>
+    <bool name="config_sms_capable">false</bool>
+    <bool name="config_defaultInTouchMode">false</bool>
+    <bool name="config_enableAutoPowerModes">false</bool>
+    <bool name="config_useAutoSuspend">false</bool>
+    <bool name="config_supportAutoRotation">false</bool>
+    <!-- Plugged into the mains, attached to a TV: never sleep on its own. -->
+    <integer name="config_shortPressOnPowerBehavior">1</integer>
+    <integer name="config_longPressOnPowerBehavior">1</integer>
+</resources>

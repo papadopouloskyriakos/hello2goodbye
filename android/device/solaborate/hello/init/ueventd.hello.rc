@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0
+/dev/dri/*                     0666 root graphics
+/dev/video*                    0660 media media
+/dev/media*                    0660 media media
+/dev/v4l-subdev*               0660 media camera
+/dev/dma_heap/system           0444 system system
+/dev/dma_heap/linux,cma        0660 system graphics
+/dev/dma_heap/reserved         0660 system graphics
+/dev/input/*                   0660 root input
+/dev/uinput                    0660 system input
+/dev/snd/*                     0660 system audio
+/dev/graphics/*                0660 root graphics
+/dev/ttyS2                     0660 root shell
+/dev/block/zram0               0660 root system
+/sys/devices/platform/ff580000.usb/udc/* soft_connect 0660 system system

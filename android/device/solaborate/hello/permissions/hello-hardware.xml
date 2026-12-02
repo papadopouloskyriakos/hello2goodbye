@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Features the HELLO has today with this build. Camera and Wi-Fi follow when their drivers work. -->
+<permissions>
+    <feature name="android.hardware.ethernet" />
+    <feature name="android.hardware.usb.host" />
+    <feature name="android.hardware.faketouch" />
+    <feature name="android.hardware.microphone" />
+    <feature name="android.software.picture_in_picture" />
+</permissions>

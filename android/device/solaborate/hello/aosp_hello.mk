@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Solaborate HELLO (first generation): RK3288, 2 GiB RAM, attached to a TV over HDMI and used for
+# video calls. Large-screen (tablet) profile, not Android TV: the meeting apps are phone and tablet
+# apps, and an Android TV build would hide them (see docs/android-port.md).
+#
+# Composed from AOSP's handheld building blocks without telephony. generic_system.mk is not used:
+# it is meant for generic system images and enforces their layout rules.
+$(call inherit-product, $(SRC_TARGET_DIR)/product/handheld_system.mk)
+$(call inherit-product, $(SRC_TARGET_DIR)/product/languages_default.mk)
+$(call inherit-product, $(SRC_TARGET_DIR)/product/handheld_system_ext.mk)
+$(call inherit-product, $(SRC_TARGET_DIR)/product/aosp_product.mk)
+$(call inherit-product, $(SRC_TARGET_DIR)/product/media_vendor.mk)
+$(call inherit-product, device/solaborate/hello/device.mk)
+
+PRODUCT_PACKAGES += \
+    netutils-wrapper-1.0 \
+    libaudiopolicyengineconfigurable \
+    libpolicy-subsystem \
+    android.software.credentials.prebuilt.xml \
+    LiveWallpapersPicker
+
+PRODUCT_NAME := aosp_hello
+PRODUCT_DEVICE := hello
+PRODUCT_BRAND := hello2goodbye
+PRODUCT_MODEL := HELLO
+PRODUCT_MANUFACTURER := Solaborate
+PRODUCT_CHARACTERISTICS := tablet
+PRODUCT_LOCALES := en_US
