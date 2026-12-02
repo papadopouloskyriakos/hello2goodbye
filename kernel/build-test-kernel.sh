@@ -143,7 +143,9 @@ if [ "$flavor" = test ]; then
     "$linux/scripts/config" --file build/.config --set-str INITRAMFS_SOURCE "$work/initramfs.list" \
         --disable KERNEL_GZIP --disable INITRAMFS_COMPRESSION_GZIP
 else
-    "$linux/scripts/config" --file build/.config --set-str INITRAMFS_SOURCE "" --disable KERNEL_GZIP
+    # no panic on slow I/O: a first Android boot from a microSD card can block tasks for a while
+    "$linux/scripts/config" --file build/.config --set-str INITRAMFS_SOURCE "" --disable KERNEL_GZIP \
+        --disable BOOTPARAM_HUNG_TASK_PANIC --disable BOOTPARAM_SOFTLOCKUP_PANIC
 fi
 make -C "$linux" ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- O="$work/build" olddefconfig >/dev/null
 make -C "$linux" -j"$jobs" ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- O="$work/build" \

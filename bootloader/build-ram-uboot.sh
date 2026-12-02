@@ -52,13 +52,13 @@ make -C u-boot CROSS_COMPILE=arm-linux-gnueabihf- O="$work/build" firefly-rk3288
 u-boot/scripts/kconfig/merge_config.sh -m -O "$work/build" "$work/build/.config" "$here/hello-ram.config" >/dev/null
 if [ $mode = sd ]; then
     u-boot/scripts/config --file "$work/build/.config" --set-str BOOTCOMMAND \
-        "echo HELLO U-Boot: booting from the microSD card; setenv boot_targets mmc1; bootflow scan -lb; fastboot usb 0" \
+        "echo HELLO U-Boot: booting from the microSD card; mmc dev 1; mmc rescan; setenv boot_targets mmc1; bootflow scan -lb; fastboot usb 0" \
         --set-val BOOTDELAY 2
 fi
 if [ $mode = ums ]; then
     # mmc 1 is the microSD slot (sdmmc); mmc 0, the eMMC, is not exported
     u-boot/scripts/config --file "$work/build/.config" --set-str BOOTCOMMAND \
-        "echo HELLO U-Boot: offering the microSD card as a USB disk, eject it to boot it; mmc dev 1; ums 0 mmc 1; setenv boot_targets mmc1; bootflow scan -lb; fastboot usb 0"
+        "echo HELLO U-Boot: offering the microSD card as a USB disk, eject it to boot it; mmc dev 1; ums 0 mmc 1; mmc rescan; setenv boot_targets mmc1; bootflow scan -lb; fastboot usb 0"
 fi
 make -C u-boot CROSS_COMPILE=arm-linux-gnueabihf- O="$work/build" olddefconfig >/dev/null
 make -C u-boot -j"$jobs" CROSS_COMPILE=arm-linux-gnueabihf- O="$work/build" >/dev/null

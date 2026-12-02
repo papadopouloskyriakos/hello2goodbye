@@ -10,7 +10,9 @@
 #   system_ext 1 GiB, product 1 GiB, vendor 512 MiB, metadata 32 MiB, userdata: rest of the card.
 #
 # Usage: write-sd-card.sh <product out dir: out/target/product/hello> <card block device, e.g. /dev/sdX>
-# Environment: HELLO_KERNEL, HELLO_DTB to use a kernel or device tree other than the product's.
+# Environment: HELLO_KERNEL, HELLO_DTB to use a kernel or device tree other than the product's;
+# HELLO_QUICK=1 on a card this script already wrote: keep the partitions and system images, write
+# only the boot files and fresh metadata and userdata file systems.
 # Needs: root, sfdisk, mkfs.vfat, e2fsck, resize2fs, partprobe, wipefs
 set -euo pipefail
 prod=${1:?usage: write-sd-card.sh <product out dir> <block device>}
@@ -28,7 +30,16 @@ dtb=${HELLO_DTB:-$(ls "$prod"/dtb/*.dtb "$prod"/*.dtb 2>/dev/null | head -1 || t
 [ -n "$dtb" ] || dtb=$(dirname "$0")/device/solaborate/hello/prebuilts/rk3288-hello.dtb
 [ -s "$dtb" ] || { echo "no device tree found" >&2; exit 1; }
 
-echo "Erasing $dev ($((size / 1024 / 1024 / 1024)) GiB) in 5 s; Ctrl-C to stop"; sleep 5
+part(){ local n; n=$(lsblk -nro NAME,PARTLABEL "$dev" | awk -v l="$1" '$2==l{print $1}'); echo "/dev/$n"; }
+if [ -n "${HELLO_QUICK:-}" ]; then
+    # card already written by this script: only refresh the boot files, metadata and userdata
+    for p in boot system metadata userdata; do
+        [ "$(part $p)" != /dev/ ] || { echo "no $p partition: run without HELLO_QUICK" >&2; exit 1; }
+    done
+    for p in $(lsblk -nro NAME "$dev" | tail -n +2); do umount "/dev/$p" 2>/dev/null || true; done
+fi
+[ -n "${HELLO_QUICK:-}" ] || { echo "Erasing $dev ($((size / 1024 / 1024 / 1024)) GiB) in 5 s; Ctrl-C to stop"; sleep 5; }
+if [ -z "${HELLO_QUICK:-}" ]; then
 for p in $(lsblk -nro NAME "$dev" | tail -n +2); do umount "/dev/$p" 2>/dev/null || true; done
 wipefs -q -a "$dev"
 L=0FC63DAF-8483-4772-8E79-3D69D8477DE4		# Linux filesystem
@@ -43,7 +54,7 @@ size=32MiB, name=metadata, type=$L
 name=userdata, type=$L
 TABLE
 partprobe "$dev"; sleep 2
-part(){ local n; n=$(lsblk -nro NAME,PARTLABEL "$dev" | awk -v l="$1" '$2==l{print $1}'); echo "/dev/$n"; }
+fi
 
 mkfs.vfat -F 32 -n HELLOBOOT "$(part boot)" >/dev/null
 t=$(mktemp -d); mount "$(part boot)" "$t"; mkdir -p "$t/boot" "$t/extlinux"
@@ -56,13 +67,16 @@ LABEL android
     LINUX /boot/zImage
     INITRD /boot/ramdisk.img
     FDT /boot/rk3288-hello.dtb
-    APPEND console=ttyS2,115200n8 console=tty1 loglevel=4 androidboot.hardware=hello androidboot.boot_devices=ff0c0000.mmc androidboot.selinux=permissive androidboot.verifiedbootstate=orange androidboot.flash.locked=0 androidboot.serialno=\${serial#} firmware_class.path=/vendor/firmware rockchip_isp1.webcam_mode=1
+    APPEND console=ttyS2,115200n8 console=tty1 loglevel=4 androidboot.hardware=hello androidboot.boot_devices=ff0c0000.mmc androidboot.selinux=permissive androidboot.verifiedbootstate=orange androidboot.flash.locked=0 androidboot.serialno=\${serial#} firmware_class.path=/vendor/firmware rockchip_isp1.webcam_mode=1 androidboot.init_fatal_reboot_target=loader
 CONF
 sync; umount "$t"; rmdir "$t"
-for p in system system_ext product vendor; do
-    echo "writing $p"; dd if="$prod/$p.img" of="$(part $p)" bs=4M conv=fsync status=none
-done
-# userdata is marked formattable in the fstab: Android creates it on first boot
-dd if=/dev/zero of="$(part userdata)" bs=1M count=16 conv=fsync status=none
-dd if=/dev/zero of="$(part metadata)" bs=1M count=32 conv=fsync status=none
+if [ -z "${HELLO_QUICK:-}" ]; then
+    for p in system system_ext product vendor; do
+        echo "writing $p"; dd if="$prod/$p.img" of="$(part $p)" bs=4M conv=fsync status=none
+    done
+fi
+# metadata must be a file system before Android's first stage mounts it (that stage cannot
+# format); userdata is created empty here, Android fills it on first boot
+mkfs.ext4 -q -F -L metadata "$(part metadata)"
+mkfs.ext4 -q -F -L userdata "$(part userdata)"
 sync; echo "done: $dev"
