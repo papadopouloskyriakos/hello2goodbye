@@ -1,0 +1,159 @@
+From: Kyriakos Papadopoulos
+Subject: [PATCH] phy: rockchip: dphy-rx0: add the RK3288 TX1RX1 PHY as a receiver
+
+The RK3288 has two Synopsys D-PHYs that can feed the ISP: RX0 and TX1RX1.
+Mainline (with the rk3288 RX0 patch) only drives RX0. Boards that wire the
+camera to TX1RX1, such as the Solaborate HELLO, need the second one. Its
+test interface is in the MIPI CSI host block at 0xff968000 instead of the
+GRF, so the node points to that block with a "rockchip,csi-host" syscon
+phandle. The enable sequence follows Rockchip's BSP driver
+(phy-rockchip-mipi-rx.c, mipidphy_txrx_stream_on).
+
+Applies on top of rk3288-mainline-media patches/camera/0002.
+---
+--- a/drivers/phy/rockchip/phy-rockchip-dphy-rx0.c
++++ b/drivers/phy/rockchip/phy-rockchip-dphy-rx0.c
+@@ -35,6 +35,13 @@
+ #define RK3288_GRF_IO_VSEL		0x0380
+ #define RK3288_GRF_SOC_CON15		0x03a4
+ 
++/* RK3288 TX1RX1: test interface registers in the MIPI CSI host block */
++#define RK3288_TXRX1_TEST_CTRL0		0x30
++#define RK3288_TXRX1_TEST_CTRL1		0x34
++#define RK3288_TXRX1_TESTCLR		BIT(0)
++#define RK3288_TXRX1_TESTCLK		BIT(1)
++#define RK3288_TXRX1_TESTEN		BIT(16)
++
+ #define RK3399_GRF_SOC_CON9		0x6224
+ #define RK3399_GRF_SOC_CON21		0x6254
+ #define RK3399_GRF_SOC_CON22		0x6258
+@@ -187,11 +194,13 @@
+ 	const struct hsfreq_range *hsfreq_ranges;
+ 	unsigned int num_hsfreq_ranges;
+ 	const struct dphy_reg *regs;
++	bool txrx1;	/* RK3288 TX1RX1 used as a receiver, test interface in the CSI host */
+ };
+ 
+ struct rk_dphy {
+ 	struct device *dev;
+ 	struct regmap *grf;
++	struct regmap *txrx;
+ 	struct clk_bulk_data *clks;
+ 
+ 	const struct rk_dphy_drv_data *drv_data;
+@@ -273,6 +282,50 @@
+ 	rk_dphy_write(priv, 0x0, 0);
+ }
+ 
++static void rk_dphy_txrx1_write(struct rk_dphy *priv, u8 test_code, u8 test_data)
++{
++	regmap_write(priv->txrx, RK3288_TXRX1_TEST_CTRL1, RK3288_TXRX1_TESTEN | test_code);
++	regmap_write(priv->txrx, RK3288_TXRX1_TEST_CTRL0, 0);
++	regmap_write(priv->txrx, RK3288_TXRX1_TEST_CTRL1, test_data);
++	regmap_write(priv->txrx, RK3288_TXRX1_TEST_CTRL0, RK3288_TXRX1_TESTCLK);
++}
++
++static void rk_dphy_txrx1_enable(struct rk_dphy *priv)
++{
++	/* ISP takes its input from TX1RX1; test bus to the CSI host; RX1 source = ISP */
++	rk_dphy_write_grf(priv, GRF_CON_DISABLE_ISP, 0);
++	rk_dphy_write_grf(priv, GRF_CON_ISP_DPHY_SEL, 1);
++	rk_dphy_write_grf(priv, GRF_DSI_CSI_TESTBUS_SEL, 1);
++	rk_dphy_write_grf(priv, GRF_DPHY_RX1_SRC_SEL, 1);
++
++	regmap_write(priv->txrx, RK3288_TXRX1_TEST_CTRL0,
++		     RK3288_TXRX1_TESTCLR | RK3288_TXRX1_TESTCLK);
++	usleep_range(100, 150);
++
++	/* slave (receiver), lanes in receive direction */
++	rk_dphy_write_grf(priv, GRF_DPHY_TX1RX1_MASTERSLAVEZ, 0);
++	rk_dphy_write_grf(priv, GRF_DPHY_TX1RX1_BASEDIR, 1);
++
++	rk_dphy_write_grf(priv, GRF_DPHY_TX1RX1_FORCERXMODE, 0);
++	rk_dphy_write_grf(priv, GRF_DPHY_TX1RX1_FORCETXSTOPMODE, 0);
++	rk_dphy_write_grf(priv, GRF_DPHY_TX1RX1_TURNREQUEST, 0);
++	rk_dphy_write_grf(priv, GRF_DPHY_TX1RX1_TURNDISABLE, 0xf);
++	usleep_range(100, 150);
++
++	regmap_write(priv->txrx, RK3288_TXRX1_TEST_CTRL0, RK3288_TXRX1_TESTCLK);
++	usleep_range(100, 150);
++
++	rk_dphy_txrx1_write(priv, CLOCK_LANE_HS_RX_CONTROL, 0);
++	rk_dphy_txrx1_write(priv, LANE0_HS_RX_CONTROL, priv->hsfreq << 1);
++	rk_dphy_txrx1_write(priv, LANE1_HS_RX_CONTROL, 0);
++	rk_dphy_txrx1_write(priv, LANE2_HS_RX_CONTROL, 0);
++	rk_dphy_txrx1_write(priv, LANE3_HS_RX_CONTROL, 0);
++
++	rk_dphy_write_grf(priv, GRF_DPHY_TX1RX1_ENABLE,
++			  GENMASK(priv->config.lanes - 1, 0));
++	usleep_range(100, 150);
++}
++
+ static int rk_dphy_configure(struct phy *phy, union phy_configure_opts *opts)
+ {
+ 	struct rk_dphy *priv = phy_get_drvdata(phy);
+@@ -315,7 +368,10 @@
+ 	if (ret)
+ 		return ret;
+ 
+-	rk_dphy_enable(priv);
++	if (priv->drv_data->txrx1)
++		rk_dphy_txrx1_enable(priv);
++	else
++		rk_dphy_enable(priv);
+ 
+ 	return 0;
+ }
+@@ -324,7 +380,10 @@
+ {
+ 	struct rk_dphy *priv = phy_get_drvdata(phy);
+ 
+-	rk_dphy_write_grf(priv, GRF_DPHY_RX0_ENABLE, 0);
++	if (priv->drv_data->txrx1)
++		rk_dphy_write_grf(priv, GRF_DPHY_TX1RX1_ENABLE, 0);
++	else
++		rk_dphy_write_grf(priv, GRF_DPHY_RX0_ENABLE, 0);
+ 	clk_bulk_disable(priv->drv_data->num_clks, priv->clks);
+ 	return 0;
+ }
+@@ -362,6 +421,15 @@
+ 	.regs = rk3288_grf_dphy_regs,
+ };
+ 
++static const struct rk_dphy_drv_data rk3288_txrx1_drv_data = {
++	.clks = rk3288_mipidphy_clks,
++	.num_clks = ARRAY_SIZE(rk3288_mipidphy_clks),
++	.hsfreq_ranges = rk3399_mipidphy_hsfreq_ranges,
++	.num_hsfreq_ranges = ARRAY_SIZE(rk3399_mipidphy_hsfreq_ranges),
++	.regs = rk3288_grf_dphy_regs,
++	.txrx1 = true,
++};
++
+ static const struct rk_dphy_drv_data rk3399_mipidphy_drv_data = {
+ 	.clks = rk3399_mipidphy_clks,
+ 	.num_clks = ARRAY_SIZE(rk3399_mipidphy_clks),
+@@ -376,6 +444,10 @@
+ 		.data = &rk3288_mipidphy_drv_data,
+ 	},
+ 	{
++		.compatible = "rockchip,rk3288-mipi-dphy-tx1rx1",
++		.data = &rk3288_txrx1_drv_data,
++	},
++	{
+ 		.compatible = "rockchip,rk3399-mipi-dphy-rx0",
+ 		.data = &rk3399_mipidphy_drv_data,
+ 	},
+@@ -410,6 +482,13 @@
+ 
+ 	drv_data = of_device_get_match_data(dev);
+ 	priv->drv_data = drv_data;
++
++	if (drv_data->txrx1) {
++		priv->txrx = syscon_regmap_lookup_by_phandle(np, "rockchip,csi-host");
++		if (IS_ERR(priv->txrx))
++			return dev_err_probe(dev, PTR_ERR(priv->txrx),
++					     "missing rockchip,csi-host\n");
++	}
+ 	priv->clks = devm_kcalloc(&pdev->dev, drv_data->num_clks,
+ 				  sizeof(*priv->clks), GFP_KERNEL);
+ 	if (!priv->clks)
