@@ -63,6 +63,7 @@ version. Open an issue. Do not post serial numbers, MAC addresses or Wi-Fi detai
     docs/fcc/               pointers to the public FCC filing
     docs/img/               images used by these pages
     docs/logs/              dated lab notes behind the documents above
+    kernel/dts/             draft mainline device tree for the HELLO (not booted yet)
     scripts/                backup script and small inspection tools
 
 ## Prior art and credits

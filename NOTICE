@@ -9,3 +9,7 @@ here only to identify the device this project is about.
 
 No firmware, application or other binary from the device manufacturer is
 distributed in this repository.
+
+Files under kernel/ are intended for the Linux kernel and carry their own
+licence in an SPDX header (GPL-2.0+ OR MIT for device trees), which takes
+precedence over the Apache licence for those files.

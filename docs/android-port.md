@@ -5,6 +5,12 @@ Meet, Zoom, Microsoft Teams and similar) on its TV.
 
 Status on 2026-12-02: planning and build setup. Nothing boots yet. Nothing to flash yet.
 
+The board turns out to be a close relative of the Firefly-RK3288 reference design: the same
+ACT8846 and SYR827/SYR828 power chips, the same Ethernet, power-key and OTG power wiring. A
+first device tree draft that builds on the mainline Firefly one is in
+[../kernel/dts/rk3288-hello.dts](../kernel/dts/rk3288-hello.dts). It compiles against Linux
+6.18 and has not been booted.
+
 ## Why not stay on the stock system
 
 The stock system is Android 5.1.1. Current meeting apps need Android 7 to 9 at least, and the

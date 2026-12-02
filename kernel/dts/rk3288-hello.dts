@@ -1,0 +1,184 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Solaborate HELLO (first generation), board vBox_Hello_Ver1.1.
+ *
+ * DRAFT. Compiles; has not been booted. See docs/wiring.md for where each
+ * value comes from. The board is a close relative of the Firefly-RK3288
+ * reference design (same ACT8846 + SYR827/SYR828 power tree, same GMAC,
+ * power key and OTG VBUS wiring), so this file starts from that board's
+ * common include and changes what the stock device tree shows to differ.
+ *
+ * Items marked UNVERIFIED are carried over from the Firefly design without
+ * evidence from the HELLO.
+ */
+
+/dts-v1/;
+#include "rk3288-firefly.dtsi"
+
+/ {
+	model = "Solaborate HELLO";
+	compatible = "solaborate,hello", "rockchip,rk3288";
+
+	chosen {
+		stdout-path = "serial2:115200n8";
+	};
+
+	/* The Firefly status LEDs on GPIO8 do not exist here. */
+	/delete-node/ leds;
+
+	/* AP6356S: WL_REG_ON on GPIO4_D4, 32 kHz clock from the HYM8563. */
+	sdio_pwrseq: sdio-pwrseq {
+		compatible = "mmc-pwrseq-simple";
+		clocks = <&hym8563>;
+		clock-names = "ext_clock";
+		pinctrl-names = "default";
+		pinctrl-0 = <&wifi_reg_on>;
+		reset-gpios = <&gpio4 RK_PD4 GPIO_ACTIVE_LOW>;
+	};
+};
+
+/* IR receiver sits on the PWM0 pin, used here as a plain GPIO. */
+&ir {
+	gpios = <&gpio7 RK_PA0 GPIO_ACTIVE_LOW>;
+};
+
+/* USB-A host port power: GPIO7_B4 on this board (Firefly: GPIO0_B6). */
+&vcc_host_5v {
+	gpio = <&gpio7 RK_PB4 GPIO_ACTIVE_HIGH>;
+};
+
+&sdio0 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	cap-sd-highspeed;
+	cap-sdio-irq;
+	keep-power-in-suspend;
+	mmc-pwrseq = <&sdio_pwrseq>;
+	sd-uhs-sdr104;
+
+	brcmf: wifi@1 {
+		compatible = "brcm,bcm4329-fmac";
+		reg = <1>;
+		interrupt-parent = <&gpio4>;
+		interrupts = <RK_PD6 IRQ_TYPE_LEVEL_HIGH>;
+		interrupt-names = "host-wake";
+		pinctrl-names = "default";
+		pinctrl-0 = <&wifi_host_wake>;
+	};
+};
+
+/* Bluetooth half of the AP6356S on UART0. */
+&uart0 {
+	bluetooth {
+		/* UNVERIFIED: closest existing compatible for the BCM4356 */
+		compatible = "brcm,bcm4345c5";
+		clocks = <&hym8563>;
+		clock-names = "lpo";
+		device-wakeup-gpios = <&gpio4 RK_PD2 GPIO_ACTIVE_HIGH>;
+		host-wakeup-gpios = <&gpio4 RK_PD7 GPIO_ACTIVE_HIGH>;
+		shutdown-gpios = <&gpio4 RK_PD3 GPIO_ACTIVE_HIGH>;
+		reset-gpios = <&gpio4 RK_PD5 GPIO_ACTIVE_LOW>;
+		max-speed = <1500000>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&bt_gpios>;
+	};
+};
+
+/* SN3731 LED ring driver at 0x74: no mainline driver bound yet. */
+
+&i2c2 {
+	/* RT3261-family codec; one microphone signal on IN2, differential. */
+	codec: codec@1c {
+		compatible = "realtek,rt5640";
+		reg = <0x1c>;
+		clocks = <&cru SCLK_I2S0_OUT>;
+		clock-names = "mclk";
+		realtek,in2-differential;
+		#sound-dai-cells = <0>;
+	};
+};
+
+&i2c4 {
+	accelerometer@1d {
+		compatible = "fsl,mma8452";
+		reg = <0x1d>;
+		interrupt-parent = <&gpio0>;
+		interrupts = <RK_PA6 IRQ_TYPE_LEVEL_LOW>;
+		interrupt-names = "INT1";
+	};
+};
+
+&i2s {
+	status = "okay";
+};
+
+/*
+ * Microphone front-end module: enable on GPIO5_B6, reset on GPIO5_B1.
+ * The stock system holds both high. Hog them until a driver owns them.
+ */
+&gpio5 {
+	mic-frontend-enable-hog {
+		gpio-hog;
+		gpios = <RK_PB6 GPIO_ACTIVE_HIGH>;
+		output-high;
+		line-name = "mic-frontend-enable";
+	};
+
+	mic-frontend-reset-hog {
+		gpio-hog;
+		gpios = <RK_PB1 GPIO_ACTIVE_HIGH>;
+		output-high;
+		line-name = "mic-frontend-reset";
+	};
+};
+
+&pinctrl {
+	act8846 {
+		/* Stock tree: ACT8846 control lines are GPIO7_A1 and GPIO0_B2. */
+		pmic_vsel: pmic-vsel {
+			rockchip,pins = <7 RK_PA1 RK_FUNC_GPIO &pcfg_output_low>;
+		};
+
+		pwr_hold: pwr-hold {
+			rockchip,pins = <0 RK_PB2 RK_FUNC_GPIO &pcfg_output_high>;
+		};
+	};
+
+	ir {
+		ir_int: ir-int {
+			rockchip,pins = <7 RK_PA0 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+	};
+
+	usb_host {
+		host_vbus_drv: host-vbus-drv {
+			rockchip,pins = <7 RK_PB4 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+
+	wireless {
+		wifi_reg_on: wifi-reg-on {
+			rockchip,pins = <4 RK_PD4 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+
+		wifi_host_wake: wifi-host-wake {
+			rockchip,pins = <4 RK_PD6 RK_FUNC_GPIO &pcfg_pull_down>;
+		};
+
+		bt_gpios: bt-gpios {
+			rockchip,pins = <4 RK_PD2 RK_FUNC_GPIO &pcfg_pull_none>,
+					<4 RK_PD3 RK_FUNC_GPIO &pcfg_pull_none>,
+					<4 RK_PD5 RK_FUNC_GPIO &pcfg_pull_none>,
+					<4 RK_PD7 RK_FUNC_GPIO &pcfg_pull_down>;
+		};
+	};
+};
+
+/*
+ * Not described yet:
+ *  - camera: IMX317 on I2C3, 24 MHz master clock, power enable GPIO0_C1,
+ *    2-lane MIPI CSI-2 on D-PHY index 1 (TX1/RX1), into the ISP;
+ *  - sound card linking the codec, the I2S controller and HDMI audio;
+ *  - SN3731 LED ring on I2C1;
+ *  - microSD power switch (UNVERIFIED: Firefly's GPIO7_B3 is inherited).
+ */
