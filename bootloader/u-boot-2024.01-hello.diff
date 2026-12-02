@@ -216,6 +216,24 @@ diff -ruN a/drivers/usb/gadget/f_mass_storage.c b/drivers/usb/gadget/f_mass_stor
  	} while (0);
  
  	common->thread_task = NULL;
+diff -ruN a/drivers/usb/phy/rockchip_usb2_phy.c b/drivers/usb/phy/rockchip_usb2_phy.c
+--- a/drivers/usb/phy/rockchip_usb2_phy.c
++++ b/drivers/usb/phy/rockchip_usb2_phy.c
+@@ -111,8 +111,10 @@
+ 	struct dwc2_plat_otg_data *pdata = dev->pdata;
+ 	struct rockchip_usb2_phy_cfg *phy_cfg = pdata->priv;
+ 
+-	/* enable software control */
+-	property_enable(pdata, &phy_cfg->soft_con, true);
+-	/* enter suspend */
+-	property_enable(pdata, &phy_cfg->suspend, true);
++	/*
++	 * HELLO: hand the PHY back to hardware control and leave it running. Upstream suspends it
++	 * under software control here; Linux's dwc2 driver does not undo that, gets no UTMI clock
++	 * and fails to reset the OTG controller ("Soft Reset timeout"), so no USB gadget appears.
++	 */
++	property_enable(pdata, &phy_cfg->soft_con, false);
+ }
 diff -ruN a/include/hello_cp.h b/include/hello_cp.h
 --- /dev/null
 +++ b/include/hello_cp.h

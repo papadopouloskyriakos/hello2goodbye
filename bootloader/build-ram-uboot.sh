@@ -64,6 +64,12 @@ if [ $mode = ums ]; then
     u-boot/scripts/config --file "$work/build/.config" --set-str BOOTCOMMAND \
         "echo HELLO U-Boot: offering the microSD card as a USB disk, eject it to boot it; mmc dev 1; ums 0 mmc 1; mmc rescan; part list mmc 1; sysboot mmc 1:1 any \${scriptaddr} /extlinux/extlinux.conf; fastboot usb 0"
 fi
+if [ $mode != fastboot ]; then
+    # Android boots (microSD): no U-Boot display. A scanout left running by U-Boot makes the
+    # kernel's display IOMMU fault on U-Boot's framebuffer when it is switched on early (seen
+    # with the camera nodes present), and the kernel display driver then fails to bind.
+    u-boot/scripts/config --file "$work/build/.config" --disable VIDEO --disable FDT_SIMPLEFB
+fi
 if [ -n "${HELLO_NETCONSOLE:-}" ]; then
     u-boot/scripts/config --file "$work/build/.config" --enable NETCONSOLE
     cmd=$(sed -n 's/^CONFIG_BOOTCOMMAND="\(.*\)"$/\1/p' "$work/build/.config")
