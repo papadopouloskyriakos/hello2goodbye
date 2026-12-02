@@ -628,7 +628,8 @@ static int imx317_power_on(struct device *dev)
 	int ret;
 
 	gpiod_set_value_cansleep(imx317->power_gpio, 1);
-	usleep_range(3000, 5000);
+	/* the HELLO's camera board regulators need time to settle after power enable */
+	usleep_range(20000, 25000);
 
 	ret = clk_prepare_enable(imx317->xvclk);
 	if (ret) {
@@ -648,8 +649,8 @@ static int imx317_power_on(struct device *dev)
 	usleep_range(500, 1000);
 	gpiod_set_value_cansleep(imx317->pwdn_gpio, 0);
 
-	/* 8192 xvclk cycles before the first I2C transaction */
-	usleep_range(342, 700);
+	/* at least 8192 xvclk cycles (342 us) before the first I2C transaction */
+	usleep_range(10000, 12000);
 
 	return 0;
 
@@ -825,17 +826,26 @@ static int imx317_probe(struct i2c_client *client)
 	if (ret)
 		goto err_mutex;
 
-	ret = imx317_power_on(dev);
-	if (ret)
-		goto err_ctrls;
-
-	ret = imx317_read_reg(client, IMX317_REG_CHIP_ID, &id);
+	/*
+	 * The sensor sometimes does not answer right after a warm restart. Power it off fully and
+	 * try again a few times before giving up.
+	 */
+	for (i = 0; i < 3; i++) {
+		ret = imx317_power_on(dev);
+		if (ret)
+			goto err_ctrls;
+		ret = imx317_read_reg(client, IMX317_REG_CHIP_ID, &id);
+		if (!ret)
+			break;
+		imx317_power_off(dev);
+		msleep(100);
+	}
 	if (ret) {
 		dev_err_probe(dev, ret, "no answer from the sensor at 0x%02x\n",
 			      client->addr);
-		goto err_power;
+		goto err_ctrls;
 	}
-	dev_info(dev, "IMX317 answered (register 0x0000 = 0x%02x)\n", id);
+	dev_info(dev, "IMX317 answered (register 0x0000 = 0x%02x, attempt %u)\n", id, i + 1);
 
 	imx317->pad.flags = MEDIA_PAD_FL_SOURCE;
 	ret = media_entity_pads_init(&sd->entity, 1, &imx317->pad);

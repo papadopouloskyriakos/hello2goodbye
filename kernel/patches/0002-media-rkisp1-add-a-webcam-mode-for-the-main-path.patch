@@ -1,0 +1,144 @@
+From: Kyriakos Papadopoulos
+Subject: [PATCH] media: rkisp1: add a webcam mode for the main path
+
+With the module parameter webcam_mode=1 the main path video node behaves
+like a USB camera for user space that drives only that node, such as
+Android's external camera service: it offers 1920x1080, 1280x720 and
+640x480 at 30 frames per second (ENUM_FRAMESIZES, ENUM_FRAMEINTERVALS,
+G_PARM/S_PARM), and S_FMT also sets the main path resizer's output, so
+the ISP scales the sensor image to the requested size. The sensor, the
+ISP and the resizer input must be configured beforehand (on the HELLO:
+hello-camerad).
+---
+--- a/drivers/media/platform/rockchip/rkisp1/rkisp1-capture.c
++++ b/drivers/media/platform/rockchip/rkisp1/rkisp1-capture.c
+@@ -21,6 +21,28 @@
+ #include "rkisp1-common.h"
+ 
+ /*
++ * Webcam mode: present the main path like a USB camera, for user space that drives one video node
++ * and nothing else (such as Android's external camera service). It offers a few fixed frame sizes
++ * at a fixed rate, and setting the format also sets the main path resizer's output, so the ISP
++ * scales the sensor image to the requested size. The rest of the pipeline (sensor, ISP, resizer
++ * input) must be configured beforehand.
++ */
++static bool webcam_mode;
++module_param(webcam_mode, bool, 0444);
++MODULE_PARM_DESC(webcam_mode, "Main path behaves like a webcam: fixed sizes, resizer follows S_FMT");
++
++static const struct v4l2_frmsize_discrete rkisp1_webcam_sizes[] = {
++	{ 1920, 1080 }, { 1280, 720 }, { 640, 480 },
++};
++
++#define RKISP1_WEBCAM_FPS 30
++
++static bool rkisp1_webcam(const struct rkisp1_capture *cap)
++{
++	return webcam_mode && cap->id == RKISP1_MAINPATH;
++}
++
++/*
+  * NOTE: There are two capture video devices in rkisp1, selfpath and mainpath.
+  *
+  * differences between selfpath and mainpath
+@@ -1443,6 +1465,14 @@
+ 	};
+ 	struct rkisp1_capture *cap = video_drvdata(file);
+ 
++	if (rkisp1_webcam(cap)) {
++		if (fsize->index >= ARRAY_SIZE(rkisp1_webcam_sizes))
++			return -EINVAL;
++		fsize->type = V4L2_FRMSIZE_TYPE_DISCRETE;
++		fsize->discrete = rkisp1_webcam_sizes[fsize->index];
++		return 0;
++	}
++
+ 	if (fsize->index != 0)
+ 		return -EINVAL;
+ 
+@@ -1459,6 +1489,66 @@
+ 	return 0;
+ }
+ 
++static int rkisp1_enum_frameintervals(struct file *file, void *fh,
++				      struct v4l2_frmivalenum *fival)
++{
++	struct rkisp1_capture *cap = video_drvdata(file);
++	unsigned int i;
++
++	if (!rkisp1_webcam(cap) || fival->index)
++		return -EINVAL;
++	for (i = 0; i < ARRAY_SIZE(rkisp1_webcam_sizes); i++)
++		if (fival->width == rkisp1_webcam_sizes[i].width &&
++		    fival->height == rkisp1_webcam_sizes[i].height)
++			break;
++	if (i == ARRAY_SIZE(rkisp1_webcam_sizes))
++		return -EINVAL;
++	fival->type = V4L2_FRMIVAL_TYPE_DISCRETE;
++	fival->discrete.numerator = 1;
++	fival->discrete.denominator = RKISP1_WEBCAM_FPS;
++	return 0;
++}
++
++static int rkisp1_g_parm(struct file *file, void *fh, struct v4l2_streamparm *a)
++{
++	struct rkisp1_capture *cap = video_drvdata(file);
++
++	if (!rkisp1_webcam(cap) || a->type != V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE)
++		return -EINVAL;
++	memset(&a->parm, 0, sizeof(a->parm));
++	a->parm.capture.capability = V4L2_CAP_TIMEPERFRAME;
++	a->parm.capture.timeperframe.numerator = 1;
++	a->parm.capture.timeperframe.denominator = RKISP1_WEBCAM_FPS;
++	return 0;
++}
++
++/* the frame rate is set by the sensor mode; report it */
++static int rkisp1_s_parm(struct file *file, void *fh, struct v4l2_streamparm *a)
++{
++	return rkisp1_g_parm(file, fh, a);
++}
++
++/* webcam mode: make the main path resizer output what the video node is set to */
++static void rkisp1_webcam_set_resizer(struct rkisp1_capture *cap)
++{
++	struct rkisp1_resizer *rsz = &cap->rkisp1->resizer_devs[cap->id];
++	struct v4l2_subdev_format sd_fmt = {
++		.which = V4L2_SUBDEV_FORMAT_ACTIVE,
++		.pad = RKISP1_RSZ_PAD_SRC,
++		.format = {
++			.width = cap->pix.fmt.width,
++			.height = cap->pix.fmt.height,
++			.code = cap->pix.cfg->mbus,
++			.field = V4L2_FIELD_NONE,
++		},
++	};
++	struct v4l2_subdev_state *state;
++
++	state = v4l2_subdev_lock_and_get_active_state(&rsz->sd);
++	v4l2_subdev_call(&rsz->sd, pad, set_fmt, state, &sd_fmt);
++	v4l2_subdev_unlock_state(state);
++}
++
+ static int rkisp1_s_fmt_vid_cap_mplane(struct file *file,
+ 				       void *priv, struct v4l2_format *f)
+ {
+@@ -1470,6 +1560,8 @@
+ 		return -EBUSY;
+ 
+ 	rkisp1_set_fmt(cap, &f->fmt.pix_mp);
++	if (rkisp1_webcam(cap))
++		rkisp1_webcam_set_resizer(cap);
+ 
+ 	return 0;
+ }
+@@ -1509,6 +1601,9 @@
+ 	.vidioc_g_fmt_vid_cap_mplane = rkisp1_g_fmt_vid_cap_mplane,
+ 	.vidioc_enum_fmt_vid_cap = rkisp1_enum_fmt_vid_cap_mplane,
+ 	.vidioc_enum_framesizes = rkisp1_enum_framesizes,
++	.vidioc_enum_frameintervals = rkisp1_enum_frameintervals,
++	.vidioc_g_parm = rkisp1_g_parm,
++	.vidioc_s_parm = rkisp1_s_parm,
+ 	.vidioc_querycap = rkisp1_querycap,
+ 	.vidioc_subscribe_event = v4l2_ctrl_subscribe_event,
+ 	.vidioc_unsubscribe_event = v4l2_event_unsubscribe,

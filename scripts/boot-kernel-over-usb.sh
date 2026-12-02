@@ -12,7 +12,9 @@
 set -u
 kernel=${1:?usage: boot-kernel-over-usb.sh <zImage> <dtb> ["cmdline"]}
 dtb=${2:?usage: boot-kernel-over-usb.sh <zImage> <dtb> ["cmdline"]}
-args=${3:-console=ttyS2,115200n8 console=tty1 loglevel=7}
+# watchdog.handle_boot_enabled=0: the kernel does not feed the running watchdog by itself, so a
+# kernel that never reaches its userspace (which feeds it) is reset instead of hanging.
+args="${3:-console=ttyS2,115200n8 console=tty1 loglevel=7} panic=5 watchdog.handle_boot_enabled=0"
 buf=0x800800        # U-Boot fastboot buffer
 dtb_at=0x01f00000
 kernel_at=0x02000000
