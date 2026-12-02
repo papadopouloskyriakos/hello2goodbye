@@ -20,6 +20,12 @@
 	compatible = "solaborate,hello", "rockchip,rk3288";
 
 	chosen {
+		/*
+		 * The kernel is started by the stock loader with this tree
+		 * appended to the zImage, so the command line has to live here.
+		 * tty1 puts the boot text on the HDMI screen.
+		 */
+		bootargs = "console=ttyS2,115200n8 console=tty1 loglevel=7 rootwait";
 		stdout-path = "serial2:115200n8";
 	};
 
