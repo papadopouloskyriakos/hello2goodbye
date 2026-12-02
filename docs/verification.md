@@ -1,0 +1,33 @@
+# Hardware verification matrix
+
+## Image: stock Android 5.1.1 + system edit of 2026-12-02 (network ADB, Solaborate launcher removed)
+
+Tested 2026-12-02 01:10-02:00 CET over network ADB as root. Raw evidence on the owner's laptop under `~/hello2goodbye/logs-live/`.
+
+| Component | Result | Evidence |
+|---|---|---|
+| HDMI video | **Pass** | `/sys/class/display/HDMI`: connected, enabled, `1920x1080p-60`; modes offered: 1080p60, 720p60, 480p60. UI screenshots are 1920x1080. No 4K mode offered on this display. |
+| HDMI audio | **Not tested** | ALSA card `RK-HDMI-I2S` present; the HAL opened an output stream for a system sound. Nobody listened. |
+| Ethernet | **Pass** | DHCP lease, ping, ADB session carried over it all night. |
+| Wi-Fi 2.4 GHz | **Pass (scan)** | AP6356S firmware `fw_bcm4356a2_ag.bin` + `nvram_ap6356.txt` loaded; 42 networks seen, strongest -38 dBm. Not associated (saved networks belong to a previous router). |
+| Wi-Fi 5 GHz | **Pass (scan)** | 22 networks seen, strongest -49 dBm. Not associated. |
+| Bluetooth | **Partial** | Adapter enabled (`state: 12` = ON). No scan or pairing done. |
+| Camera | **Partial** | Stock Camera2 app previewed and recorded: IMX317 streaming at 29.7 fps, auto-exposure and white balance running, output 1920x1080 H.264 ~30 fps (8.7 s, 4.2 MB). **Lens was covered by the desk**, so image content, focus, colour and 4K capture are unverified. |
+| Microphone | **Pass, with caveats** | One live analog input: codec **IN2 (differential) -> BST2 -> RECMIXR -> mono ADC -> IF2**, captured on `pcmC0D0c` (stereo device, same signal copied to both channels). Level scales with `IN2 Boost` (-70 / -42 / -20 dBFS at 0 / 4 / 8) and the spectrogram shows broadband transients consistent with taps/typing. IN1 and IN3 are dead (-90 dBFS). Both DMIC inputs give no signal. Not verified with a known sound source. |
+| "4-microphone array" | **Not reproduced** | Android only ever sees **one mono channel**. The Hello app uses plain Android/WebRTC audio (`VOICE_COMMUNICATION`), no private device node. If there are four capsules they are combined before the codec; there is no per-microphone access. |
+| Stock recording level | **Fail / too low** | Audio in the Camera2 recording: mono AAC, RMS -87 dBFS, peak -51 dBFS. The default route leaves `IN2 Boost` at 0. Usable level needs boost about  4. |
+| Speaker | **N/A** | Owner recalls none; codec speaker outputs exist but nothing is known to be connected. |
+| Lens tilt | **N/A (manual)** | Owner: manual only. No motor driver found. |
+| Accelerometer | **Pass** | MMA8452 delivers X/Y/Z events on `event2`; Z about  -1 g with the unit lying as it was. |
+| Gyro / compass / light / proximity / pressure | **Not present** | Listed by the sensor HAL but no chips on I2C. |
+| LED ring | **Not tested** | SN3731 present on I2C-1 @0x74; control is via `libLedsFrameJNI.so`. Needs someone looking at the device, or a camera pointed at it. |
+| IR remote | **Not tested** | Receiver driver loaded (`ff680000.pwm`); needs a button press. |
+| USB host | **Pass** | Owner's keyboard worked (Alt+Tab, Win+Enter) earlier in the session. |
+| USB OTG device mode / USB ADB | **Not confirmed** | Port switched to device mode at runtime; no cable was attached (`vbus_status` 0). |
+| microSD | **Not tested** | No card inserted. |
+| Internal storage | **Pass** | `/data` 2.8 GB, internal "SD" 2.5 GB, both mounted and writable. |
+| Motion detection | **Not tested** | Was a feature of the Hello app and its cloud. |
+
+### Still needing a person or a prop
+
+Uncover the lens (camera image, 4K); make a known sound (mic level and quality); look at the LED ring; press a remote button; listen to HDMI audio; insert a microSD card; plug the A-to-A cable for USB ADB.

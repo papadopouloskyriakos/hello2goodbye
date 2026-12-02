@@ -1,0 +1,75 @@
+# hello2goodbye
+
+Bringing the Solaborate HELLO (first generation) back to life after its cloud was switched off.
+
+The HELLO is a TV-top video calling device from a 2016 Kickstarter: a 4K camera, a microphone
+and an Android box in one bar, connected to a TV over HDMI. Its services were shut down around
+March 2022 and the manufacturer no longer supports it. The hardware is fine; the software has
+nowhere to log in to.
+
+This project documents the device and works towards a current Android build for it, so the
+units already in people's hands can be used for video calls again.
+
+Not affiliated with Solaborate. Everything here was worked out on one unit owned by the author.
+
+## Status
+
+Verified 2026-12-02, on one unit:
+
+- The hardware is identified (Rockchip RK3288, 2 GB RAM, 8 GB eMMC, Sony IMX317 camera).
+  See [docs/hardware.md](docs/hardware.md).
+- The device can be put into Rockchip flashing mode with the RES pinhole, without opening the
+  case. See [docs/hardware.md](docs/hardware.md#flashing-mode).
+- The whole eMMC can be backed up and verified over USB. See [docs/backup.md](docs/backup.md).
+- The stock Android 5.1.1 can be opened up: network ADB with root, and the stock Android
+  launcher instead of the dead Solaborate one. See [docs/stock-adb.md](docs/stock-adb.md).
+
+In progress, nothing to flash yet:
+
+- A build of Android 17 on a mainline Linux kernel, set up for video calls on a TV.
+  See [docs/android-port.md](docs/android-port.md) for the plan and its risks, and
+  [docs/flashing.md](docs/flashing.md) for how installing it is expected to work.
+
+## If you own a HELLO
+
+1. Read [docs/hardware.md](docs/hardware.md) and get a USB-A to USB-A data cable.
+2. Make a full backup first: [docs/backup.md](docs/backup.md). Every unit carries its own
+   serial number, MAC addresses and calibration; your backup is the only copy.
+3. Optional, and useful today: open up the stock system with [docs/stock-adb.md](docs/stock-adb.md).
+4. Watch this repository for the new build.
+
+Reports from other units are welcome, especially a different board revision or stock firmware
+version. Open an issue. Do not post serial numbers, MAC addresses or Wi-Fi details.
+
+## Safety
+
+- Back up before any write, and keep the backup off the device.
+- Do not write the bootloader area unless you know how to recover the unit from mask ROM mode.
+- This is a hobby project for an unsupported device. You do this at your own risk.
+
+## Repository layout
+
+    docs/hardware.md        what is inside, ports, flashing mode
+    docs/backup.md          full eMMC backup over USB
+    docs/stock-adb.md       ADB, root and a normal launcher on the stock system
+    docs/android-port.md    the Android 17 port: plan, status, app compatibility
+    docs/flashing.md        installing the new build (not available yet)
+    docs/verification.md    hardware test matrix
+    docs/fcc/               pointers to the public FCC filing
+    docs/logs/              dated lab notes behind the documents above
+    scripts/                backup script and small inspection tools
+
+## Prior art and credits
+
+No earlier revival of this device was found. The port builds on other people's RK3288 work:
+
+- [android-firefly-rk3288](https://github.com/hehuang139/android-firefly-rk3288): AOSP on a
+  Firefly RK3288 with a mainline kernel.
+- [rk3288-mainline-media](https://github.com/ohayoyogi/rk3288-mainline-media): camera capture
+  and hardware H.264 encoding for RK3288 on a mainline kernel.
+- [rkdeveloptool](https://github.com/rockchip-linux/rkdeveloptool): the Rockchip USB tool.
+
+## Licence
+
+Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). No manufacturer firmware or
+application is distributed here.

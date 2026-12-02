@@ -1,0 +1,46 @@
+# Device dumps, vendor blobs and build output: never in git
+backups/
+images/
+work/
+logs-live/
+*.img
+*.bin
+*.raw
+*.apk
+*.xapk
+*.dtb
+
+# Third-party documents: link to the source instead of redistributing
+docs/fcc/*.pdf
+
+# Built helper binaries
+scripts/alsatool/alsatool
+
+# Editors and scratch
+.idea/
+.vscode/
+*~
+*.swp
+.DS_Store
+*.log
+/scratch/
+
+# Signing material: never in git
+*.jks
+*.keystore
+*.pem
+*.p12
+
+# AI assistant local files
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+.claude.json
+*.claude.md
+AGENTS.md
+GEMINI.md
+.cursor/
+.cursorrules
+.aider*
+.windsurf*
+.github/copilot-instructions.md
