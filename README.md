@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/img/banner.png" alt="hello2goodbye: a TV-top video call bar being given new software from a laptop" width="100%">
+</p>
+
 # hello2goodbye
 
 Bringing the Solaborate HELLO (first generation) back to life after its cloud was switched off.
@@ -56,6 +60,7 @@ version. Open an issue. Do not post serial numbers, MAC addresses or Wi-Fi detai
     docs/flashing.md        installing the new build (not available yet)
     docs/verification.md    hardware test matrix
     docs/fcc/               pointers to the public FCC filing
+    docs/img/               images used by these pages
     docs/logs/              dated lab notes behind the documents above
     scripts/                backup script and small inspection tools
 
