@@ -10,7 +10,7 @@
 # Needs: Linux x86_64, make, gcc-arm-linux-gnueabihf, bison, flex, swig, python3 with
 # setuptools and pyelftools, libssl-dev, libgnutls28-dev, uuid-dev, device-tree-compiler, curl.
 #
-# Usage: build-ram-uboot.sh [--sd-boot | --sd-reader | --storage] [output-directory]
+# Usage: build-ram-uboot.sh [--sd-boot | --sd-reader | --emmc-reader | --storage] [output-directory]
 #   default:     U-Boot waits for fastboot on USB (for loading kernels over the cable)
 #   --sd-boot:   U-Boot boots /extlinux/extlinux.conf from the microSD card (android/write-sd-card.sh)
 # Environment: HELLO_KCFLAGS: extra C flags (e.g. -DHELLO_RES_DRYRUN for test builds).
@@ -22,6 +22,10 @@
 #                (Rockchip DDR blob + SPL, for sector 64), u-boot-dtb.img (for sector 16384) and
 #                hello-storage-test-loader.bin, which runs that same SPL over USB (`db`) so it can
 #                be tested from the microSD card before anything is written to the eMMC
+#   --emmc-reader: U-Boot offers the HELLO's eMMC (user area) to the PC as a USB disk, for a full
+#                backup, a restore or an install; when the PC ejects it, U-Boot resets the board.
+#                Everything the PC writes goes to the eMMC: use only with the scripts that check
+#                the target (android/write-emmc.sh) or read-only (blockdev --setro)
 #   --sd-reader: U-Boot offers the microSD card in the HELLO to the PC as a USB disk, so a card
 #                can be written without taking it out (the eMMC is never offered); when the PC
 #                ejects the disk, U-Boot boots the card
@@ -32,12 +36,14 @@ case "${1:-}" in
     --sd-boot) mode=sd; shift ;;
     --sd-reader) mode=ums; shift ;;
     --storage) mode=storage; shift ;;
+    --emmc-reader) mode=emmcums; shift ;;
 esac
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 out=$(realpath -m "${1:-$here/out}")
 [ $mode = sd ] && out=$(realpath -m "${1:-$here/out-sd}")
 [ $mode = ums ] && out=$(realpath -m "${1:-$here/out-sd-reader}")
 [ $mode = storage ] && out=$(realpath -m "${1:-$here/out-storage}")
+[ $mode = emmcums ] && out=$(realpath -m "${1:-$here/out-emmc-reader}")
 work="$out/work"
 jobs=$(nproc)
 
@@ -71,6 +77,11 @@ if [ $mode = ums ]; then
     # mmc 1 is the microSD slot (sdmmc); mmc 0, the eMMC, is not exported
     u-boot/scripts/config --file "$work/build/.config" --set-str BOOTCOMMAND \
         "echo HELLO U-Boot: offering the microSD card as a USB disk, eject it to boot it; mmc dev 1; ums 0 mmc 1; mmc rescan; part list mmc 1; sysboot mmc 1:1 any \${scriptaddr} /extlinux/extlinux.conf; fastboot usb 0"
+fi
+if [ $mode = emmcums ]; then
+    # mmc 0 is the eMMC; after the PC ejects it, reset (the board then boots from its media)
+    u-boot/scripts/config --file "$work/build/.config" --set-str BOOTCOMMAND \
+        "echo HELLO U-Boot: offering the eMMC as a USB disk, eject it to reset; mmc dev 0; ums 0 mmc 0; reset"
 fi
 if [ $mode != fastboot ]; then
     # Android boots (microSD): no U-Boot display. A scanout left running by U-Boot makes the
