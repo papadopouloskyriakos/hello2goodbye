@@ -73,8 +73,8 @@ Firefly-RK3288 reference design, which shares this wiring, uses 0x30.
 | Item | Value |
 |---|---|
 | Sensor | Sony IMX317 |
-| Control bus | I2C3, 16-bit register addresses |
-| Master clock | 24 MHz |
+| Control bus | I2C3, address 0x1a, 16-bit register addresses |
+| Master clock | 24 MHz, from the SoC's CIF_CLKOUT pin (GPIO2_B3, function 1; stock pin group `isp_mipi`) |
 | Data | MIPI CSI-2, 2 lanes, RAW10 |
 | D-PHY | index 1 in the stock configuration (the shared TX1/RX1 PHY), not RX0 |
 | Power enable | GPIO0_C1, active high |
@@ -82,6 +82,10 @@ Firefly-RK3288 reference design, which shares this wiring, uses 0x30.
 | Autofocus motor, flash | none |
 
 The D-PHY index matters for the port: the public RK3288 `rkisp1` patches were made for RX0.
+[../kernel/patches/0001-phy-rockchip-dphy-rx0-add-rk3288-tx1rx1.patch](../kernel/patches/0001-phy-rockchip-dphy-rx0-add-rk3288-tx1rx1.patch)
+adds TX1/RX1 as a receiver. Its test interface sits in the MIPI CSI host block at 0xff968000
+(registers 0x30 and 0x34), the rest is in the GRF; the sequence follows Rockchip's BSP driver.
+Verified 2026-12-02: the sensor streams 1920x1080 through the ISP on Linux 6.18.
 
 ## Audio
 

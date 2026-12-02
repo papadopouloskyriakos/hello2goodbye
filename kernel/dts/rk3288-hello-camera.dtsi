@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Solaborate HELLO camera: Sony IMX317 on I2C3 at 0x1a, 24 MHz master clock from the SoC's
+ * CIF_CLKOUT pin (GPIO2_B3), power enable on GPIO0_C1, 2-lane MIPI CSI-2 into the ISP through the
+ * TX1RX1 D-PHY. Values from the stock cam_board.xml and device tree; see docs/wiring.md.
+ *
+ * Needs the rk3288 ISP patches (rk3288-mainline-media), kernel/patches/0001 (TX1RX1) and the
+ * IMX317 driver in kernel/drivers. Verified 2026-12-02: the sensor answers and streams
+ * 1920x1080 frames through the ISP.
+ */
+
+#include <dt-bindings/power/rk3288-power.h>
+
+/ {
+	/* MIPI CSI host block: holds the TX1RX1 PHY's test interface */
+	csi_host: syscon@ff968000 {
+		compatible = "rockchip,rk3288-mipi-csi-host", "syscon";
+		reg = <0x0 0xff968000 0x0 0x4000>;
+		clocks = <&cru PCLK_MIPI_CSI>;
+	};
+
+	isp: isp@ff910000 {
+		compatible = "rockchip,rk3288-cif-isp";
+		reg = <0x0 0xff910000 0x0 0x4000>;
+		interrupts = <GIC_SPI 14 IRQ_TYPE_LEVEL_HIGH>;
+		clocks = <&cru SCLK_ISP>, <&cru ACLK_ISP>,
+			 <&cru HCLK_ISP>, <&cru PCLK_ISP_IN>,
+			 <&cru SCLK_ISP_JPE>;
+		clock-names = "isp", "aclk", "hclk", "pclk_in", "jpe";
+		assigned-clocks = <&cru SCLK_ISP>, <&cru SCLK_ISP_JPE>;
+		assigned-clock-rates = <400000000>, <400000000>;
+		power-domains = <&power RK3288_PD_VIO>;
+		iommus = <&isp_mmu>;
+		phys = <&mipi_phy_tx1rx1>;
+		phy-names = "dphy";
+
+		ports {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			port@0 {
+				reg = <0>;
+				#address-cells = <1>;
+				#size-cells = <0>;
+
+				isp_mipi_in: endpoint@0 {
+					reg = <0>;
+					remote-endpoint = <&imx317_out>;
+					data-lanes = <1 2>;
+				};
+			};
+		};
+	};
+};
+
+&grf {
+	mipi_phy_tx1rx1: mipi-dphy-tx1rx1 {
+		compatible = "rockchip,rk3288-mipi-dphy-tx1rx1";
+		clocks = <&cru SCLK_MIPIDSI_24M>, <&cru PCLK_MIPI_CSI>;
+		clock-names = "dphy-ref", "pclk";
+		power-domains = <&power RK3288_PD_VIO>;
+		rockchip,csi-host = <&csi_host>;
+		#phy-cells = <0>;
+	};
+};
+
+&isp_mmu {
+	status = "okay";
+};
+
+&i2c3 {
+	status = "okay";
+
+	camera@1a {
+		compatible = "sony,imx317";
+		reg = <0x1a>;
+		clocks = <&cru SCLK_VIP_OUT>;
+		clock-names = "xvclk";
+		assigned-clocks = <&cru SCLK_VIP_OUT>;
+		assigned-clock-rates = <24000000>;
+		power-gpios = <&gpio0 RK_PC1 GPIO_ACTIVE_HIGH>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&cif_clkout>;
+		/* mounted upright, facing the room */
+		orientation = <0>;
+		rotation = <0>;
+
+		port {
+			imx317_out: endpoint {
+				remote-endpoint = <&isp_mipi_in>;
+				data-lanes = <1 2>;
+				link-frequencies = /bits/ 64 <360000000>;
+			};
+		};
+	};
+};
+
+&pinctrl {
+	cif {
+		cif_clkout: cif-clkout {
+			rockchip,pins = <2 RK_PB3 1 &pcfg_pull_none>;
+		};
+	};
+};

@@ -10,6 +10,11 @@
 	display-subsystem {
 		status = "disabled";
 	};
+
+	/* HDMI is off, so the card keeps only the codec link. */
+	sound {
+		/delete-node/ simple-audio-card,dai-link@1;
+	};
 };
 
 &hdmi {
@@ -22,4 +27,17 @@
 
 &vopl {
 	status = "disabled";
+};
+
+/*
+ * Leave NPLL alone: the boot loader drives the HDMI pixel clock from it, and the rk3288.dtsi default
+ * (NPLL to 500 MHz) changes the pixel clock under the running picture, so the monitor loses sync.
+ */
+&cru {
+	assigned-clocks = <&cru PLL_GPLL>, <&cru PLL_CPLL>,
+			  <&cru ACLK_CPU>, <&cru HCLK_CPU>, <&cru PCLK_CPU>,
+			  <&cru ACLK_PERI>, <&cru HCLK_PERI>, <&cru PCLK_PERI>;
+	assigned-clock-rates = <594000000>, <400000000>,
+			       <300000000>, <150000000>, <75000000>,
+			       <300000000>, <150000000>, <75000000>;
 };

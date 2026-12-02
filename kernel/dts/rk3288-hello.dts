@@ -15,6 +15,7 @@
 
 /dts-v1/;
 #include "rk3288-firefly.dtsi"
+#include "rk3288-hello-camera.dtsi"
 
 / {
 	model = "Solaborate HELLO";
@@ -47,10 +48,49 @@
 	reserved-memory {
 		ramoops@7b000000 {
 			compatible = "ramoops";
-			reg = <0x7b000000 0x100000>;
+			reg = <0x0 0x7b000000 0x0 0x100000>;
 			record-size = <0x20000>;
 			console-size = <0x40000>;
 			pmsg-size = <0x20000>;
+		};
+	};
+
+	/*
+	 * RT3261-family codec (one microphone on IN2) and HDMI audio on the one I2S controller.
+	 * Not yet tested. rk3288-hello-fbdebug.dts drops the HDMI link (HDMI is off there).
+	 */
+	sound {
+		compatible = "simple-audio-card";
+		simple-audio-card,name = "HELLO";
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		simple-audio-card,dai-link@0 {
+			reg = <0>;
+			format = "i2s";
+			mclk-fs = <256>;
+
+			cpu {
+				sound-dai = <&i2s>;
+			};
+
+			codec {
+				sound-dai = <&codec>;
+			};
+		};
+
+		simple-audio-card,dai-link@1 {
+			reg = <1>;
+			format = "i2s";
+			mclk-fs = <512>;
+
+			cpu {
+				sound-dai = <&i2s>;
+			};
+
+			codec {
+				sound-dai = <&hdmi>;
+			};
 		};
 	};
 
@@ -142,6 +182,18 @@
 	gpios = <&gpio7 RK_PA0 GPIO_ACTIVE_LOW>;
 };
 
+/*
+ * OTG port (the one used with an A-to-A cable for flashing): device mode only, and its 5 V output
+ * (GPIO0_B4, as on the Firefly) stays off. In host mode it would drive 5 V into the PC's port.
+ */
+&vcc_otg_5v {
+	status = "disabled";
+};
+
+&usb_otg {
+	dr_mode = "peripheral";
+};
+
 /* USB-A host port power: GPIO7_B4 on this board (Firefly: GPIO0_B6). */
 &vcc_host_5v {
 	gpio = <&gpio7 RK_PB4 GPIO_ACTIVE_HIGH>;
@@ -157,7 +209,13 @@
 	cap-sdio-irq;
 	keep-power-in-suspend;
 	mmc-pwrseq = <&sdio_pwrseq>;
+	/*
+	 * Tested 2026-12-02: at SDR104 148.5 MHz the module is detected and the firmware loads, but
+	 * the NVRAM download fails with CRC errors (-84); without UHS at 50 MHz (stock's setting)
+	 * initialisation itself fails with -84. Keep SDR104 timing (tuned sample phase) at 100 MHz.
+	 */
 	sd-uhs-sdr104;
+	max-frequency = <100000000>;
 
 	brcmf: wifi@1 {
 		compatible = "brcm,bcm4329-fmac";
@@ -219,6 +277,23 @@
  * Microphone front-end module: enable on GPIO5_B6, reset on GPIO5_B1.
  * The stock system holds both high. Hog them until a driver owns them.
  */
+/* Audio codec enable (stock: codec-en-gpio, active high). */
+&gpio0 {
+	otg-vbus-off-hog {
+		gpio-hog;
+		gpios = <RK_PB4 GPIO_ACTIVE_HIGH>;
+		output-low;
+		line-name = "otg-vbus-off";
+	};
+
+	codec-enable-hog {
+		gpio-hog;
+		gpios = <RK_PB3 GPIO_ACTIVE_HIGH>;
+		output-high;
+		line-name = "codec-enable";
+	};
+};
+
 &gpio5 {
 	mic-frontend-enable-hog {
 		gpio-hog;
@@ -284,9 +359,6 @@
 
 /*
  * Not described yet:
- *  - camera: IMX317 on I2C3, 24 MHz master clock, power enable GPIO0_C1,
- *    2-lane MIPI CSI-2 on D-PHY index 1 (TX1/RX1), into the ISP;
- *  - sound card linking the codec, the I2S controller and HDMI audio;
  *  - SN3731 LED ring on I2C1;
  *  - microSD power switch (UNVERIFIED: Firefly's GPIO7_B3 is inherited).
  */
