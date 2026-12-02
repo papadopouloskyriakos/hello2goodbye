@@ -51,10 +51,16 @@ unit: the board uses the ACT8846.
 | USB host port power enable | GPIO7_B4 | |
 | USB OTG port power enable | GPIO0_B4 | |
 | Accelerometer interrupt | GPIO0_A6 | |
-| PMIC (ACT8846) control lines | GPIO7_A1, GPIO0_B2 | |
+| PMIC (ACT8846) power hold | GPIO0_B2 | high; low powers the board off |
+| PMIC (ACT8846) VSEL / sleep | GPIO7_A1 | high while running |
 
 On the running stock system GPIO5_B1 (Linux GPIO 169) is exported to user space as an output
 set to 1, so the microphone module is held out of reset by software.
+
+Source for the two PMIC lines: the stock device tree lists them as the ACT8846 `gpios`, and
+Rockchip's 3.10 ACT8846 driver treats entry 0 as the sleep line and entry 1 as the power-hold
+line, driving both high. On the Firefly-RK3288, GPIO0_B2 is instead the temperature sensor's
+over-temperature output, so the mainline Firefly device tree cannot be used unchanged.
 
 ## Ethernet
 

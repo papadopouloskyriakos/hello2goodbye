@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Bring-up variant of rk3288-hello.dts: the kernel's own display pipeline is switched off so
+ * that the picture set up by the boot loader stays on screen as a simple framebuffer console.
+ * Boot it with "clk_ignore_unused pd_ignore_unused" on the kernel command line.
+ */
+#include "rk3288-hello.dts"
+
+/ {
+	display-subsystem {
+		status = "disabled";
+	};
+};
+
+&hdmi {
+	status = "disabled";
+};
+
+&vopb {
+	status = "disabled";
+};
+
+&vopl {
+	status = "disabled";
+};

@@ -2,7 +2,8 @@
 /*
  * Solaborate HELLO (first generation), board vBox_Hello_Ver1.1.
  *
- * DRAFT. Compiles; has not been booted. See docs/wiring.md for where each
+ * DRAFT. First booted 2026-12-02 (Linux 6.18.60) in its bring-up variant
+ * rk3288-hello-fbdebug.dts. See docs/wiring.md for where each
  * value comes from. The board is a close relative of the Firefly-RK3288
  * reference design (same ACT8846 + SYR827/SYR828 power tree, same GMAC,
  * power key and OTG VBUS wiring), so this file starts from that board's
@@ -29,6 +30,30 @@
 		stdout-path = "serial2:115200n8";
 	};
 
+	/*
+	 * Filled in and enabled by the boot loader when it has a picture on
+	 * HDMI: lets the kernel print on that screen before (or without)
+	 * its own display driver.
+	 */
+	framebuffer {
+		compatible = "simple-framebuffer";
+		status = "disabled";
+	};
+
+	/*
+	 * Kernel log kept in RAM across a reset (pstore/ramoops), so a crash during bring-up can
+	 * be read on the next boot. Below the frame buffer the boot loader reserves at 0x7c000000.
+	 */
+	reserved-memory {
+		ramoops@7b000000 {
+			compatible = "ramoops";
+			reg = <0x7b000000 0x100000>;
+			record-size = <0x20000>;
+			console-size = <0x40000>;
+			pmsg-size = <0x20000>;
+		};
+	};
+
 	/* The Firefly status LEDs on GPIO8 do not exist here. */
 	/delete-node/ leds;
 
@@ -43,6 +68,75 @@
 	};
 };
 
+/*
+ * ACT8846 rails. The chip and its wiring match the Firefly, but the stock HELLO device tree sets
+ * different voltages on several rails and keeps every rail on at all times. Follow it exactly:
+ * a rail that Linux switches off as "unused" may feed something this tree does not describe.
+ * (With the Firefly values the first mainline boot stopped answering some time after the 30 s
+ * point where Linux switches off unused rails, which would have included LDO3 and LDO4; likely,
+ * not proven.)
+ */
+&vcc_20 {		/* DCDC4: 2.5 V on the HELLO */
+	regulator-min-microvolt = <2500000>;
+	regulator-max-microvolt = <2500000>;
+	regulator-boot-on;
+};
+
+&vccio_sd {		/* LDO1: 2.8 V */
+	regulator-min-microvolt = <2800000>;
+	regulator-max-microvolt = <2800000>;
+	regulator-boot-on;
+};
+
+&vdd10_lcd {		/* LDO2: 1.05 V */
+	regulator-min-microvolt = <1050000>;
+	regulator-max-microvolt = <1050000>;
+	regulator-boot-on;
+};
+
+&vcca_18 {		/* LDO3: 1.8 V, also the Wi-Fi supply and SDIO reference */
+	regulator-always-on;
+	regulator-boot-on;
+};
+
+&vcca_33 {		/* LDO4: 3.3 V */
+	regulator-always-on;
+	regulator-boot-on;
+};
+
+&vcc_lan {		/* LDO5: 3.3 V */
+	regulator-always-on;
+	regulator-boot-on;
+};
+
+&vdd_10 {		/* LDO6: 1.1 V */
+	regulator-min-microvolt = <1100000>;
+	regulator-max-microvolt = <1100000>;
+	regulator-boot-on;
+};
+
+&vcc18_lcd {		/* LDO8: 1.85 V */
+	regulator-min-microvolt = <1850000>;
+	regulator-max-microvolt = <1850000>;
+	regulator-boot-on;
+};
+
+/* VSEL is held high (see pmic_vsel), so DCDC1-3 run from their VSET1 registers. */
+&act8846 {
+	active-semi,vsel-high;
+};
+
+/*
+ * GPIO0_B2 is the PMIC power-hold line on this board, not an over-temperature output, so the
+ * TSADC must not mux it. With hw-tshut-mode 0 the shutdown goes through the CRU and needs no pin.
+ */
+&tsadc {
+	/delete-property/ pinctrl-names;
+	/delete-property/ pinctrl-0;
+	/delete-property/ pinctrl-1;
+	/delete-property/ pinctrl-2;
+};
+
 /* IR receiver sits on the PWM0 pin, used here as a plain GPIO. */
 &ir {
 	gpios = <&gpio7 RK_PA0 GPIO_ACTIVE_LOW>;
@@ -54,6 +148,9 @@
 };
 
 &sdio0 {
+	/* Firefly feeds this from a 5 V fixed supply, which is not a valid card voltage. */
+	vmmc-supply = <&vcc_io>;
+	vqmmc-supply = <&vcca_18>;
 	#address-cells = <1>;
 	#size-cells = <0>;
 	cap-sd-highspeed;
@@ -140,9 +237,14 @@
 
 &pinctrl {
 	act8846 {
-		/* Stock tree: ACT8846 control lines are GPIO7_A1 and GPIO0_B2. */
+		/*
+		 * From the stock tree and Rockchip's 3.10 ACT8846 driver: "gpios" entry 0
+		 * (GPIO7_A1) is the sleep/VSEL line and entry 1 (GPIO0_B2) is the power-hold
+		 * line; the stock driver drives both high while running. Dropping the hold
+		 * line powers the board off.
+		 */
 		pmic_vsel: pmic-vsel {
-			rockchip,pins = <7 RK_PA1 RK_FUNC_GPIO &pcfg_output_low>;
+			rockchip,pins = <7 RK_PA1 RK_FUNC_GPIO &pcfg_output_high>;
 		};
 
 		pwr_hold: pwr-hold {
