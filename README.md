@@ -28,6 +28,10 @@ Verified 2026-12-02, on one unit:
 - The stock Android 5.1.1 can be opened up: network ADB with root, and the stock Android
   launcher instead of the dead Solaborate one. See [docs/stock-adb.md](docs/stock-adb.md).
 
+- A current U-Boot and a mainline Linux 6.18 kernel can be started on the device from RAM, over
+  USB, without writing anything to it. The kernel reached a shell with the processor, memory,
+  storage and Ethernet working. See [docs/ram-boot.md](docs/ram-boot.md).
+
 In progress, nothing to flash yet:
 
 - A build of Android 17 on a mainline Linux kernel, set up for video calls on a TV.
@@ -57,13 +61,15 @@ version. Open an issue. Do not post serial numbers, MAC addresses or Wi-Fi detai
     docs/wiring.md          buses, GPIOs and power rails, for kernel work
     docs/backup.md          full eMMC backup over USB
     docs/stock-adb.md       ADB, root and a normal launcher on the stock system
+    docs/ram-boot.md        U-Boot and mainline Linux from RAM, without flashing
     docs/android-port.md    the Android 17 port: plan, status, app compatibility
     docs/flashing.md        installing the new build (not available yet)
     docs/verification.md    hardware test matrix
     docs/fcc/               pointers to the public FCC filing
     docs/img/               images used by these pages
     docs/logs/              dated lab notes behind the documents above
-    kernel/dts/             draft mainline device tree for the HELLO (not booted yet)
+    bootloader/             U-Boot patch, configuration and build script for the RAM bootloader
+    kernel/                 HELLO device trees, test kernel configuration and build script
     scripts/                backup script and small inspection tools
 
 ## Prior art and credits

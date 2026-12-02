@@ -3,13 +3,16 @@
 Goal: turn the HELLO back into a meeting-room video call device with current apps (Google
 Meet, Zoom, Microsoft Teams and similar) on its TV.
 
-Status on 2026-12-02: planning and build setup. Nothing boots yet. Nothing to flash yet.
+Status on 2026-12-02: no Android image yet, nothing to flash yet. Done so far:
 
-The board turns out to be a close relative of the Firefly-RK3288 reference design: the same
-ACT8846 and SYR827/SYR828 power chips, the same Ethernet, power-key and OTG power wiring. A
-first device tree draft that builds on the mainline Firefly one is in
-[../kernel/dts/rk3288-hello.dts](../kernel/dts/rk3288-hello.dts). It compiles against Linux
-6.18 and has not been booted.
+- A current U-Boot and a mainline Linux 6.18 kernel start on the HELLO from RAM, over USB, with
+  nothing written to the device ([ram-boot.md](ram-boot.md)). The kernel reached a shell with the
+  processor, memory, eMMC, microSD and Ethernet working.
+- The board turns out to be a close relative of the Firefly-RK3288 reference design: the same
+  ACT8846 and SYR827/SYR828 power chips and the same Ethernet wiring. The device tree
+  ([../kernel/dts/rk3288-hello.dts](../kernel/dts/rk3288-hello.dts)) builds on the mainline
+  Firefly one and changes what differs; [wiring.md](wiring.md) has the details.
+- The Android 17 source tree of the reference port is checked out and building.
 
 ## Why not stay on the stock system
 
@@ -43,7 +46,7 @@ Neither has been tested by this project yet.
 | H.264 encoding for calls | out-of-tree patches | integrate and expose to Android |
 | H.264 decoding | available | as in the Firefly port |
 | LED ring, accelerometer, IR remote | drivers exist for the chip families | low priority |
-| Bootloader | a mainline kernel needs a different one | first from microSD, leaving the eMMC untouched |
+| Bootloader | the stock one cannot start a mainline kernel with its device tree | mainline U-Boot; runs from RAM today, eMMC installation later |
 
 ## Build profile
 
