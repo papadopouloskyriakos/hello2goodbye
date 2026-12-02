@@ -1,10 +1,16 @@
 diff -ruN a/arch/arm/cpu/armv7/start.S b/arch/arm/cpu/armv7/start.S
 --- a/arch/arm/cpu/armv7/start.S
 +++ b/arch/arm/cpu/armv7/start.S
-@@ -37,6 +37,13 @@
+@@ -37,6 +37,19 @@
  #endif
  
  reset:
++#ifndef CONFIG_SPL_BUILD
++	/* HELLO breadcrumb: U-Boot proper reached its first instruction (PMU_SYS_REG1) */
++	ldr	ip, =0xff730098
++	ldr	lr, =0x55420000
++	str	lr, [ip]
++#endif
 +#if defined(CONFIG_SPL_BUILD) && defined(HELLO_CP) && (HELLO_CP == 11)
 +	ldr	r0, =0xff7601b0		/* HELLO checkpoint 11: reset the SoC */
 +	ldr	r1, =0x0000fdb9
@@ -72,7 +78,15 @@ diff -ruN a/arch/arm/mach-rockchip/rk3288/rk3288.c b/arch/arm/mach-rockchip/rk32
  #include <command.h>
  #include <dm.h>
  #include <env.h>
-@@ -140,6 +141,9 @@
+@@ -21,6 +22,7 @@
+ #include <asm/arch-rockchip/pmu_rk3288.h>
+ #include <asm/arch-rockchip/qos_rk3288.h>
+ #include <asm/arch-rockchip/sdram.h>
++#include <linux/delay.h>
+ #include <linux/err.h>
+ 
+ DECLARE_GLOBAL_DATA_PTR;
+@@ -140,6 +142,9 @@
  
  int ft_system_setup(void *blob, struct bd_info *bd)
  {
@@ -82,6 +96,58 @@ diff -ruN a/arch/arm/mach-rockchip/rk3288/rk3288.c b/arch/arm/mach-rockchip/rk32
  	if (soc_is_rk3288w())
  		return ft_rk3288w_setup(blob);
  
+@@ -196,3 +201,51 @@
+ 	"display information about clocks",
+ 	""
+ );
++
++#ifndef CONFIG_SPL_BUILD
++/*
++ * HELLO: the RES pinhole on the rear panel is wired to SAR-ADC channel 1, the usual Rockchip
++ * recovery key: about 1020 of 1023 at rest, 0-1 while held (measured on the HELLO 2026-12-02).
++ * U-Boot's ADC driver does not probe on this board (-ENODEV), so the generic check in
++ * boot_mode.c never sees the key. Read the converter directly instead. When RES is held while
++ * U-Boot starts, setup_boot_mode() sets BOOT_BROM_DOWNLOAD and resets: the boot ROM then
++ * waits in USB download mode (mask ROM), whatever bootloader is on the eMMC.
++ */
++#define HELLO_SARADC		0xff100000
++#define HELLO_SARADC_DATA	0x00
++#define HELLO_SARADC_STAS	0x04
++#define HELLO_SARADC_CTRL	0x08
++#define HELLO_RES_CHANNEL	1
++#define HELLO_RES_PRESSED_MAX	30
++
++static unsigned int hello_saradc_read(unsigned int channel)
++{
++	void __iomem *adc = (void __iomem *)HELLO_SARADC;
++	unsigned int val;
++	int i;
++
++	writel(0, adc + HELLO_SARADC_CTRL);
++	writel(BIT(3) | channel, adc + HELLO_SARADC_CTRL);	/* power up: starts a conversion */
++	mdelay(2);
++	for (i = 0; i < 1000 && (readl(adc + HELLO_SARADC_STAS) & 1); i++)
++		udelay(10);
++	val = readl(adc + HELLO_SARADC_DATA) & 0x3ff;
++	writel(0, adc + HELLO_SARADC_CTRL);
++
++	return val;
++}
++
++int rockchip_dnl_key_pressed(void)
++{
++	unsigned int a = hello_saradc_read(HELLO_RES_CHANNEL);
++	unsigned int b = hello_saradc_read(HELLO_RES_CHANNEL);
++
++	printf("HELLO: RES key (SAR-ADC %d) reads %u, %u\n", HELLO_RES_CHANNEL, a, b);
++	/* breadcrumb for diagnosis without a serial console; PMU_SYS_REG1 survives the reset */
++	writel(0x4b000000 | (a & 0xfff) << 12 | (b & 0xfff), 0xff730098);
++#ifdef HELLO_RES_DRYRUN
++	return 0;	/* test builds: record only, never enter download mode */
++#endif
++	return a <= HELLO_RES_PRESSED_MAX && b <= HELLO_RES_PRESSED_MAX;
++}
++#endif
 diff -ruN a/arch/arm/mach-rockchip/spl-boot-order.c b/arch/arm/mach-rockchip/spl-boot-order.c
 --- a/arch/arm/mach-rockchip/spl-boot-order.c
 +++ b/arch/arm/mach-rockchip/spl-boot-order.c
@@ -108,13 +174,19 @@ diff -ruN a/arch/arm/mach-rockchip/spl.c b/arch/arm/mach-rockchip/spl.c
  #include <debug_uart.h>
  #include <dm.h>
  #include <hang.h>
-@@ -110,6 +111,9 @@
+@@ -110,6 +111,15 @@
  
  void board_init_f(ulong dummy)
  {
 +	if (HELLO_CP)
 +		hello_wdt_start();
 +	HELLO_CHECKPOINT(1);
++	if (!CONFIG_IS_ENABLED(RAM_DEVICE))
++		hello_deadman_start();
++	HELLO_CRUMB(0x53100000);
++#ifdef HELLO_CONLOG
++	hello_conlog_reset();
++#endif
  	int ret;
  
  	board_early_init_f();
@@ -158,6 +230,40 @@ diff -ruN a/common/board_r.c b/common/board_r.c
  #ifdef CONFIG_SANDBOX
  	sandbox_main_loop_init();
  #endif
+diff -ruN a/common/console.c b/common/console.c
+--- a/common/console.c
++++ b/common/console.c
+@@ -5,6 +5,7 @@
+  */
+ 
+ #include <common.h>
++#include <hello_cp.h>
+ #include <console.h>
+ #include <debug_uart.h>
+ #include <display_options.h>
+@@ -687,6 +688,9 @@
+ 
+ void putc(const char c)
+ {
++#if defined(CONFIG_SPL_BUILD) && defined(HELLO_CONLOG)
++	hello_conlog_putc(c);
++#endif
+ 	if (!gd)
+ 		return;
+ 
+@@ -728,6 +732,12 @@
+ 
+ void puts(const char *s)
+ {
++#if defined(CONFIG_SPL_BUILD) && defined(HELLO_CONLOG)
++	const char *t;
++
++	for (t = s; *t; t++)
++		hello_conlog_putc(*t);
++#endif
+ 	if (!gd)
+ 		return;
+ 
 diff -ruN a/common/spl/spl.c b/common/spl/spl.c
 --- a/common/spl/spl.c
 +++ b/common/spl/spl.c
@@ -169,14 +275,74 @@ diff -ruN a/common/spl/spl.c b/common/spl/spl.c
  #include <bloblist.h>
  #include <binman_sym.h>
  #include <bootstage.h>
-@@ -354,6 +355,7 @@
+@@ -354,6 +355,8 @@
  
  __weak void __noreturn jump_to_image_no_args(struct spl_image_info *spl_image)
  {
 +	HELLO_CHECKPOINT(2);
++	hello_crumb_field(0x00f00000, 5 << 20);
  	typedef void __noreturn (*image_entry_noargs_t)(void);
  
  	image_entry_noargs_t image_entry =
+@@ -606,10 +609,14 @@
+ 					     "Unsupported Boot Device!\n");
+ 				}
+ 			}
+-			if (loader &&
+-				!spl_load_image(spl_image, loader)) {
+-				spl_image->boot_device = bootdev;
+-				return 0;
++			if (loader) {
++				int lret = spl_load_image(spl_image, loader);
++
++				if (!lret) {
++					spl_image->boot_device = bootdev;
++					return 0;
++				}
++				hello_crumb_fail(bootdev, lret);
+ 			}
+ 		}
+ 	}
+diff -ruN a/common/spl/spl_mmc.c b/common/spl/spl_mmc.c
+--- a/common/spl/spl_mmc.c
++++ b/common/spl/spl_mmc.c
+@@ -6,6 +6,7 @@
+  * Aneesh V <aneesh@ti.com>
+  */
+ #include <common.h>
++#include <hello_cp.h>
+ #include <dm.h>
+ #include <log.h>
+ #include <mapmem.h>
+@@ -438,10 +439,12 @@
+ 	/* Perform peripheral init only once for an mmc device */
+ 	mmc_dev = spl_mmc_get_device_index(bootdev->boot_device);
+ 	if (!mmc || spl_mmc_get_mmc_devnum(mmc) != mmc_dev) {
++		hello_crumb_field(0x000f0000, 1 << 16);	/* looking up the MMC device */
+ 		err = spl_mmc_find_device(&mmc, bootdev->boot_device);
+ 		if (err)
+ 			return err;
+ 
++		hello_crumb_field(0x000f0000, 2 << 16);	/* initialising the card */
+ 		err = mmc_init(mmc);
+ 		if (err) {
+ 			mmc = NULL;
+@@ -452,6 +455,7 @@
+ 		}
+ 	}
+ 
++	hello_crumb_field(0x000f0000, 3 << 16);	/* card ready, choosing the boot mode */
+ 	boot_mode = spl_mmc_boot_mode(mmc, bootdev->boot_device);
+ 	err = -EINVAL;
+ 	switch (boot_mode) {
+@@ -489,6 +493,7 @@
+ 			return err;
+ #endif
+ #ifdef CONFIG_SYS_MMCSD_RAW_MODE_U_BOOT_USE_SECTOR
++		hello_crumb_field(0x000f0000, 4 << 16);	/* reading U-Boot proper from its raw sector */
+ 		err = mmc_load_image_raw_sector(spl_image, bootdev, mmc,
+ 				raw_sect + spl_mmc_raw_uboot_offset(part));
+ 		if (!err)
 diff -ruN a/drivers/usb/gadget/f_mass_storage.c b/drivers/usb/gadget/f_mass_storage.c
 --- a/drivers/usb/gadget/f_mass_storage.c
 +++ b/drivers/usb/gadget/f_mass_storage.c
@@ -237,7 +403,7 @@ diff -ruN a/drivers/usb/phy/rockchip_usb2_phy.c b/drivers/usb/phy/rockchip_usb2_
 diff -ruN a/include/hello_cp.h b/include/hello_cp.h
 --- /dev/null
 +++ b/include/hello_cp.h
-@@ -0,0 +1,21 @@
+@@ -0,0 +1,88 @@
 +/* HELLO bring-up checkpoints: with no console, a SoC reset is the only signal the host can see. */
 +#ifndef HELLO_CP_H
 +#define HELLO_CP_H
@@ -258,30 +424,130 @@ diff -ruN a/include/hello_cp.h b/include/hello_cp.h
 +	wdt[0] = 0x1;	/* CR: enable, reset on first timeout */
 +}
 +#define HELLO_CHECKPOINT(n) do { if (HELLO_CP == (n)) hello_reset_now(); } while (0)
++
++/*
++ * Breadcrumbs: PMU_SYS_REG1 keeps its value across a SoC reset, so the last value written here
++ * can be read back after a hang (e.g. "md.l 0xff730098 1" in the RAM U-Boot). 0x5350xxxx = SPL.
++ */
++#define HELLO_CRUMB(v) (*(volatile unsigned int *)0xff730098 = (v))
++/*
++ * SPL layout: 0x53 (or 0x48 after hang()) | stage<<20 | MMC step<<16 | first failed load <<8 |
++ * latest failed load. A failed load is (boot device << 4) | (-error & 0xf).
++ */
++/*
++ * SPL console capture (test builds, -DHELLO_CONLOG): everything the SPL prints is also kept in
++ * DDR at 256 MiB as "HCON", length, text. DDR usually keeps it across the watchdog reset, so the
++ * RAM U-Boot can show it ("md.b 0x10000000 0x800").
++ */
++#define HELLO_CONLOG_ADDR 0x10000000
++static inline void hello_conlog_reset(void)
++{
++	volatile unsigned int *h = (volatile unsigned int *)HELLO_CONLOG_ADDR;
++
++	h[0] = 0x4e4f4348;	/* "HCON" */
++	h[1] = 0;
++}
++static inline void hello_conlog_putc(char c)
++{
++	volatile unsigned int *h = (volatile unsigned int *)HELLO_CONLOG_ADDR;
++	unsigned int n = h[1];
++
++	if (h[0] == 0x4e4f4348 && n < 0xfff0) {
++		((volatile char *)(h + 2))[n] = c;
++		h[1] = n + 1;
++	}
++}
++static inline void hello_crumb_field(unsigned int mask, unsigned int val)
++{
++	volatile unsigned int *r = (volatile unsigned int *)0xff730098;
++
++	*r = (*r & ~mask) | (val & mask);
++}
++static inline void hello_crumb_fail(unsigned int bootdev, int err)
++{
++	volatile unsigned int *r = (volatile unsigned int *)0xff730098;
++	unsigned int rec = ((bootdev & 0xf) << 4) | ((-err) & 0xf), v = *r;
++
++	if (!(v & 0xff00))
++		v |= rec << 8;
++	else
++		v = (v & ~0xffu) | rec;
++	*r = v;
++}
++
++/*
++ * Dead-man's switch for a boot medium: from here until U-Boot proper's setup_boot_mode() writes
++ * BOOT_NORMAL, any hang ends in the boot ROM's USB download mode (mask ROM) instead of a board
++ * that has to be opened. U-Boot proper and Linux keep feeding the watchdog afterwards.
++ */
++static inline void hello_deadman_start(void)
++{
++	volatile unsigned int *wdt = (volatile unsigned int *)0xff800000;	/* DesignWare watchdog */
++
++	*(volatile unsigned int *)0xff730094 = 0xef08a53c;	/* PMU_SYS_REG0: BOOT_BROM_DOWNLOAD */
++	/* CRU_GLB_RST_CON: watchdog and TSADC trigger the first global reset (as a normal reboot) */
++	*(volatile unsigned int *)0xff7601f0 |= 0x3;
++	wdt[1] = 15;	/* TORR: 2^31 watchdog clock cycles, about 20-90 s */
++	wdt[3] = 0x76;	/* CRR: restart counter */
++	wdt[0] = 0x1;	/* CR: enable, reset on first timeout */
++}
 +#endif
 diff -ruN a/lib/hang.c b/lib/hang.c
 --- a/lib/hang.c
 +++ b/lib/hang.c
-@@ -30,6 +30,10 @@
+@@ -8,6 +8,7 @@
+  */
+ 
+ #include <common.h>
++#include <hello_cp.h>
+ #include <bootstage.h>
+ #include <hang.h>
+ #include <os.h>
+@@ -30,6 +31,18 @@
  	bootstage_error(BOOTSTAGE_ID_NEED_RESET);
  	if (IS_ENABLED(CONFIG_SANDBOX))
  		os_exit(1);
 +#ifdef CONFIG_SPL_BUILD
-+	/* HELLO: RK3288 CRU first global soft reset */
-+	*(volatile unsigned int *)0xff7601b0 = 0xfdb9;
++	/*
++	 * HELLO: a board whose SPL cannot go on (for example no U-Boot proper on the boot medium)
++	 * must end in the boot ROM's USB download mode (mask ROM). A software global reset issued
++	 * from here left the HELLO dead (no USB, no watchdog; 2026-12-02), while a watchdog reset
++	 * reliably reaches a usable mask ROM. So arm the watchdog with BOOT_BROM_DOWNLOAD set and
++	 * wait for it (at most about 90 s).
++	 */
++	/* breadcrumb: keep the last SPL step, top byte 'H' = hang() reached (PMU_SYS_REG1) */
++	*(volatile unsigned int *)0xff730098 = 0x48000000 | (*(volatile unsigned int *)0xff730098 & 0xffffff);
++	hello_deadman_start();
 +#endif
  	for (;;)
  		;
  }
-Binary files u-boot-2024.01/tools/dtoc/__pycache__/__init__.cpython-312.pyc and src-ram/tools/dtoc/__pycache__/__init__.cpython-312.pyc differ
-Binary files u-boot-2024.01/tools/dtoc/__pycache__/dtb_platdata.cpython-312.pyc and src-ram/tools/dtoc/__pycache__/dtb_platdata.cpython-312.pyc differ
-Binary files u-boot-2024.01/tools/dtoc/__pycache__/fdt.cpython-312.pyc and src-ram/tools/dtoc/__pycache__/fdt.cpython-312.pyc differ
-Binary files u-boot-2024.01/tools/dtoc/__pycache__/fdt_util.cpython-312.pyc and src-ram/tools/dtoc/__pycache__/fdt_util.cpython-312.pyc differ
-Binary files u-boot-2024.01/tools/dtoc/__pycache__/src_scan.cpython-312.pyc and src-ram/tools/dtoc/__pycache__/src_scan.cpython-312.pyc differ
-Binary files u-boot-2024.01/tools/u_boot_pylib/__pycache__/__init__.cpython-312.pyc and src-ram/tools/u_boot_pylib/__pycache__/__init__.cpython-312.pyc differ
-Binary files u-boot-2024.01/tools/u_boot_pylib/__pycache__/command.cpython-312.pyc and src-ram/tools/u_boot_pylib/__pycache__/command.cpython-312.pyc differ
-Binary files u-boot-2024.01/tools/u_boot_pylib/__pycache__/cros_subprocess.cpython-312.pyc and src-ram/tools/u_boot_pylib/__pycache__/cros_subprocess.cpython-312.pyc differ
-Binary files u-boot-2024.01/tools/u_boot_pylib/__pycache__/terminal.cpython-312.pyc and src-ram/tools/u_boot_pylib/__pycache__/terminal.cpython-312.pyc differ
-Binary files u-boot-2024.01/tools/u_boot_pylib/__pycache__/test_util.cpython-312.pyc and src-ram/tools/u_boot_pylib/__pycache__/test_util.cpython-312.pyc differ
-Binary files u-boot-2024.01/tools/u_boot_pylib/__pycache__/tools.cpython-312.pyc and src-ram/tools/u_boot_pylib/__pycache__/tools.cpython-312.pyc differ
-Binary files u-boot-2024.01/tools/u_boot_pylib/__pycache__/tout.cpython-312.pyc and src-ram/tools/u_boot_pylib/__pycache__/tout.cpython-312.pyc differ
+diff -ruN a/lib/initcall.c b/lib/initcall.c
+--- a/lib/initcall.c
++++ b/lib/initcall.c
+@@ -9,6 +9,7 @@
+ #include <log.h>
+ #include <relocate.h>
+ #include <asm/global_data.h>
++#include <hello_cp.h>
+ 
+ DECLARE_GLOBAL_DATA_PTR;
+ 
+@@ -71,8 +72,17 @@
+ 			debug("initcall: %p\n", (char *)func - reloc_ofs);
+ 		}
+ 
++#ifndef CONFIG_SPL_BUILD
++		/* breadcrumb 0x55rriiii: initcall index, rr bit 0 = after relocation */
++		HELLO_CRUMB(0x55000000 | (gd->flags & GD_FLG_RELOC ? 0x10000 : 0) |
++			    (ptr - init_sequence));
++#endif
+ 		ret = type ? event_notify_null(type) : func();
+ 	}
++#ifndef CONFIG_SPL_BUILD
++	if (ret)	/* bit 23: the step returned an error */
++		HELLO_CRUMB(*(volatile unsigned int *)0xff730098 | 0x00800000);
++#endif
+ 
+ 	if (ret) {
+ 		if (CONFIG_IS_ENABLED(EVENT)) {

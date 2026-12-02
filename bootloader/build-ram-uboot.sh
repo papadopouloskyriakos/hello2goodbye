@@ -10,13 +10,18 @@
 # Needs: Linux x86_64, make, gcc-arm-linux-gnueabihf, bison, flex, swig, python3 with
 # setuptools and pyelftools, libssl-dev, libgnutls28-dev, uuid-dev, device-tree-compiler, curl.
 #
-# Usage: build-ram-uboot.sh [--sd-boot | --sd-reader] [output-directory]
+# Usage: build-ram-uboot.sh [--sd-boot | --sd-reader | --storage] [output-directory]
 #   default:     U-Boot waits for fastboot on USB (for loading kernels over the cable)
 #   --sd-boot:   U-Boot boots /extlinux/extlinux.conf from the microSD card (android/write-sd-card.sh)
-# Environment: HELLO_NETCONSOLE=<ip of a PC on the same network> sends U-Boot's console to UDP port
+# Environment: HELLO_KCFLAGS: extra C flags (e.g. -DHELLO_RES_DRYRUN for test builds).
+# HELLO_NETCONSOLE=<ip of a PC on the same network> sends U-Boot's console to UDP port
 # 6666 of that PC as well (U-Boot takes an address by DHCP), and passes the kernel a netconsole
 # setting for the same port through ${hello_kernel_debug}, which the card's extlinux.conf appends.
 # Receive it with `socat -u udp-recv:6666 -` or `nc -u -l 6666`.
+#   --storage:   U-Boot for a boot medium instead of RAM (hello-storage.config): idbloader.img
+#                (Rockchip DDR blob + SPL, for sector 64), u-boot-dtb.img (for sector 16384) and
+#                hello-storage-test-loader.bin, which runs that same SPL over USB (`db`) so it can
+#                be tested from the microSD card before anything is written to the eMMC
 #   --sd-reader: U-Boot offers the microSD card in the HELLO to the PC as a USB disk, so a card
 #                can be written without taking it out (the eMMC is never offered); when the PC
 #                ejects the disk, U-Boot boots the card
@@ -26,11 +31,13 @@ mode=fastboot
 case "${1:-}" in
     --sd-boot) mode=sd; shift ;;
     --sd-reader) mode=ums; shift ;;
+    --storage) mode=storage; shift ;;
 esac
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 out=$(realpath -m "${1:-$here/out}")
 [ $mode = sd ] && out=$(realpath -m "${1:-$here/out-sd}")
 [ $mode = ums ] && out=$(realpath -m "${1:-$here/out-sd-reader}")
+[ $mode = storage ] && out=$(realpath -m "${1:-$here/out-storage}")
 work="$out/work"
 jobs=$(nproc)
 
@@ -53,7 +60,8 @@ fi
 
 # 2. Configure and build
 make -C u-boot CROSS_COMPILE=arm-linux-gnueabihf- O="$work/build" firefly-rk3288_defconfig >/dev/null
-u-boot/scripts/kconfig/merge_config.sh -m -O "$work/build" "$work/build/.config" "$here/hello-ram.config" >/dev/null
+fragment=hello-ram.config; [ $mode = storage ] && fragment=hello-storage.config
+u-boot/scripts/kconfig/merge_config.sh -m -O "$work/build" "$work/build/.config" "$here/$fragment" >/dev/null
 if [ $mode = sd ]; then
     u-boot/scripts/config --file "$work/build/.config" --set-str BOOTCOMMAND \
         "echo HELLO U-Boot: booting from the microSD card; mmc dev 1; mmc rescan; part list mmc 1; sysboot mmc 1:1 any \${scriptaddr} /extlinux/extlinux.conf; fastboot usb 0" \
@@ -74,10 +82,55 @@ if [ -n "${HELLO_NETCONSOLE:-}" ]; then
     u-boot/scripts/config --file "$work/build/.config" --enable NETCONSOLE
     cmd=$(sed -n 's/^CONFIG_BOOTCOMMAND="\(.*\)"$/\1/p' "$work/build/.config")
     u-boot/scripts/config --file "$work/build/.config" --set-str BOOTCOMMAND \
-        "setenv autoload no; dhcp; setenv ncip $HELLO_NETCONSOLE; setenv stdout \${stdout},nc; setenv stderr \${stderr},nc; setenv hello_kernel_debug loglevel=8 printk.devkmsg=on netconsole=6665@\${ipaddr}/eth0,6666@$HELLO_NETCONSOLE/; version; $cmd"
+        "setenv autoload no; dhcp; setenv ncip $HELLO_NETCONSOLE; setenv stdout \${stdout},nc; setenv stderr \${stderr},nc; setenv hello_kernel_debug loglevel=8 printk.devkmsg=on netconsole=6665@\${ipaddr}/eth0,6666@$HELLO_NETCONSOLE/; version; echo PMU_SYS_REG0-1; md.l 0xff730094 2; $cmd"
 fi
 make -C u-boot CROSS_COMPILE=arm-linux-gnueabihf- O="$work/build" olddefconfig >/dev/null
-make -C u-boot -j"$jobs" CROSS_COMPILE=arm-linux-gnueabihf- O="$work/build" >/dev/null
+make -C u-boot -j"$jobs" CROSS_COMPILE=arm-linux-gnueabihf- O="$work/build" KCFLAGS="${HELLO_KCFLAGS:-}" >/dev/null
+
+if [ $mode = storage ]; then
+    mkdir -p rkbin/bin/rk32 rkbin/tools rkbin/bin/hello
+    for f in "$ddr_blob" tools/boot_merger; do
+        [ -s "rkbin/$f" ] || curl -fsSL -o "rkbin/$f" "https://raw.githubusercontent.com/rockchip-linux/rkbin/$rkbin_commit/$f"
+    done
+    chmod +x rkbin/tools/boot_merger
+    spl=build/spl/u-boot-spl.bin
+    # idbloader.img for sector 64: DDR blob as the boot ROM's first stage, SPL as its second
+    build/tools/mkimage -n rk3288 -T rksd -d "rkbin/$ddr_blob:$spl" idbloader.img >/dev/null
+    # USB test loader: the same SPL behind the shim, which clears the download flag first
+    python3 -c "import sys; d=open(sys.argv[1],'rb').read(); assert len(d)<=0x40000, 'SPL too large'; open(sys.argv[2],'wb').write(d+bytes(0x40000-len(d)))" "$spl" spl-padded.bin
+    arm-linux-gnueabihf-gcc -c -march=armv7-a -mfpu=vfpv3-d16 -DCLEAR_BROM_FLAG -DPAYLOAD_LEN=0x40000 -o shim-storage.o "$here/reloc-shim.S"
+    arm-linux-gnueabihf-ld -Ttext=0 -o shim-storage.elf shim-storage.o
+    arm-linux-gnueabihf-objcopy -O binary shim-storage.elf shim-storage.bin
+    cat shim-storage.bin spl-padded.bin > rkbin/bin/hello/hello-storage-test-payload.bin
+    cat > rkbin/HELLO-STORAGE-TEST.ini <<INI
+[CHIP_NAME]
+NAME=RK320A
+[VERSION]
+MAJOR=2
+MINOR=58
+[CODE471_OPTION]
+NUM=1
+Path1=$ddr_blob
+Sleep=1
+[CODE472_OPTION]
+NUM=1
+Path1=bin/hello/hello-storage-test-payload.bin
+[LOADER_OPTION]
+NUM=2
+LOADER1=FlashData
+LOADER2=FlashBoot
+FlashData=$ddr_blob
+FlashBoot=bin/hello/hello-storage-test-payload.bin
+[OUTPUT]
+PATH=hello-storage-test-loader.bin
+INI
+    (cd rkbin && rm -f hello-storage-test-loader.bin && ./tools/boot_merger HELLO-STORAGE-TEST.ini >/dev/null)
+    cp idbloader.img build/u-boot-dtb.img rkbin/hello-storage-test-loader.bin "$out/"
+    build/tools/dumpimage -l "$out/idbloader.img" || true
+    (cd "$out" && sha256sum idbloader.img u-boot-dtb.img hello-storage-test-loader.bin)
+    echo "Built $out (storage: idbloader.img for sector 64, u-boot-dtb.img for sector 16384)"
+    exit 0
+fi
 
 # 3. Relocation shim (the boot ROM does not run downloaded code at address 0)
 arm-linux-gnueabihf-gcc -c -march=armv7-a -mfpu=vfpv3-d16 -o shim.o "$here/reloc-shim.S"

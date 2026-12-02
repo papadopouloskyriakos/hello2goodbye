@@ -3,7 +3,8 @@
  * Relocating shim for code handed to the RK3288 boot ROM over USB (the "472" stage).
  * The ROM does not load that stage at address 0, but U-Boot SPL is linked to run at 0.
  * This shim is position independent: it turns the MMU and caches off, optionally starts the
- * watchdog, copies the payload that follows it to address 0 and jumps there.
+ * watchdog, optionally clears the boot ROM download flag, copies the payload that follows it
+ * to address 0 and jumps there.
  *
  * Layout of the download: [this shim, 256 bytes][payload, PAYLOAD_LEN bytes]
  */
@@ -31,6 +32,17 @@ _start:
 	str	r1, [r0, #12]		/* CRR */
 	mov	r1, #1
 	str	r1, [r0]		/* CR: enable, reset */
+#endif
+#ifdef CLEAR_BROM_FLAG
+	/*
+	 * Entering mask ROM through the stock loader leaves BOOT_BROM_DOWNLOAD in the PMU boot
+	 * mode register; an unmodified SPL would hand straight back to the ROM. Clear it, so the
+	 * storage SPL can be tested over USB exactly as it will run from the eMMC.
+	 */
+	ldr	r0, =0xff730094
+	mov	r1, #0
+	str	r1, [r0]
+	str	r1, [r0, #4]		/* PMU_SYS_REG1: diagnostic breadcrumbs */
 #endif
 	adr	r4, _start		/* where the ROM actually put us */
 	adr	r0, copy_start
