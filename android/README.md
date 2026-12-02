@@ -9,6 +9,9 @@ Status 2026-12-02: building. Not tested on the device.
 
 - `device/solaborate/hello/`: copy to `device/solaborate/hello` in the AOSP tree. Product
   `aosp_hello`: large-screen (tablet) profile, landscape, 240 dpi, no telephony.
+- `build-android.sh`: the whole build, unattended and restartable, inside the Firefly port's
+  builder container: fixes to the port, Mesa host tools, the port's install step, FFmpeg, then
+  the `aosp_hello` product. `port-fixes/` holds the fixes it applies to the port.
 - `extract-files.sh`: copies the Wi-Fi firmware from your own stock backup into
   `vendor/solaborate/hello`. These files are not distributed here.
 - `write-sd-card.sh`: writes the built image to a microSD card, to boot it with the RAM

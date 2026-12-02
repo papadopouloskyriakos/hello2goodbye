@@ -7,6 +7,9 @@
 #
 # Today: the AP6356S Wi-Fi firmware and its calibration (NVRAM) file.
 #
+# Optional: HELLO_ADB_KEY=<your ~/.android/adbkey.pub> lets that computer use ADB on the new system
+# without the on-screen approval (the build's only ADB key).
+#
 # Usage: extract-files.sh <stock system.img from the backup> <aosp tree>
 # Needs: debugfs (e2fsprogs)
 set -euo pipefail
@@ -25,4 +28,8 @@ PRODUCT_COPY_FILES += \
     vendor/solaborate/hello/firmware/brcm/brcmfmac4356-sdio.bin:$(TARGET_COPY_OUT_VENDOR)/firmware/brcm/brcmfmac4356-sdio.bin \
     vendor/solaborate/hello/firmware/brcm/brcmfmac4356-sdio.txt:$(TARGET_COPY_OUT_VENDOR)/firmware/brcm/brcmfmac4356-sdio.txt
 MK
+if [ -n "${HELLO_ADB_KEY:-}" ]; then
+    cp "$HELLO_ADB_KEY" "$dst/adb_keys"
+    echo 'PRODUCT_ADB_KEYS := vendor/solaborate/hello/adb_keys' >> "$dst/hello-vendor.mk"
+fi
 echo "Copied the Wi-Fi firmware into $dst"

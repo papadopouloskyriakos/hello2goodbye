@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+#
+# Build Android 17 for the Solaborate HELLO. Unattended and restartable: each finished stage leaves
+# a marker in the work directory and is skipped on the next run.
+#
+# Layout under WORK (default ~/hello-build), as the Firefly-RK3288 port expects it:
+#   WORK/aosp                     AOSP 17 tree, synced with the port's pinned manifest
+#   WORK/android-firefly-rk3288   the port (https://github.com/hehuang139/android-firefly-rk3288)
+#
+# Needs: docker (the port's builder image is built on first use), about 64 GB of RAM or plenty of
+# swap, and 400 GB of disk. Run kernel/build-test-kernel.sh --android first; this script copies
+# its zImage and rk3288-hello.dtb into the product. Run android/extract-files.sh for the Wi-Fi
+# firmware (optional; Wi-Fi stays off without it).
+#
+# Usage: build-android.sh [jobs]   (default 16; lower it if the build runs out of memory)
+set -euo pipefail
+
+here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+repo=$(cd -- "$here/.." && pwd)
+W=${WORK:-$HOME/hello-build}
+A=$W/aosp
+P=$W/android-firefly-rk3288
+jobs=${1:-16}
+image=firefly-android17-builder:20261104
+aospext_commit=8c3075ffb6005b1c317e69d4da4071dc2403e0f9
+export PORT_ROOT=$P FIREFLY_WORK_ROOT=$W FIREFLY_ANDROID_BUILDER_IMAGE=$image
+export FIREFLY_ANDROID_JOBS=$jobs MESA_NATIVE_JOBS=$jobs
+
+stage() { echo "=== $(date -u +%FT%TZ) $*"; }
+done_() { touch "$W/.hello-stage-$1"; }
+has() { [ -f "$W/.hello-stage-$1" ]; }
+
+# run a command in the builder container with the AOSP environment for a product
+in_builder() {
+    local product=$1; shift
+    # the host's account files let tools inside resolve this user's home directory
+    docker run --rm --init --user "$(id -u):$(id -g)" --env HOME="$W/.home" \
+        --volume /etc/passwd:/etc/passwd:ro --volume /etc/group:/etc/group:ro \
+        --volume "$W:$W" --workdir "$A" "$image" bash -c '
+        set -eo pipefail
+        export PATH='"$W"'/tools/mesa-native/install/bin:$PATH GOMAXPROCS='"$jobs"'
+        export GOMEMLIMIT=18GiB SOONG_GOMEMLIMIT=24GiB SOONG_GOGC=50 SOONG_NINJA=ninja
+        export BUILD_USERNAME=builder BUILD_HOSTNAME=builder
+        source build/envsetup.sh >/dev/null
+        export TARGET_PRODUCT='"$product"' TARGET_RELEASE=aosp_current
+        export TARGET_BUILD_VARIANT=userdebug TARGET_BUILD_TYPE=release TARGET_BUILD_APPS=
+        build/soong/soong_ui.bash --make-mode -j'"$jobs"' -k10 '"$*"
+}
+
+mkdir -p "$W/.home"
+[ -d "$A/build" ] || { echo "No AOSP tree at $A"; exit 1; }
+[ -d "$P/.git" ] || { echo "No Firefly port checkout at $P"; exit 1; }
+
+if ! has fixes; then
+    stage "fixes to the Firefly port"
+    # FFmpeg: accept the platform build of the C runtime start files
+    git -C "$P" apply --check "$here/port-fixes/0001-build-ffmpeg-use-platform-crt-objects.patch" 2>/dev/null &&
+        git -C "$P" apply "$here/port-fixes/0001-build-ffmpeg-use-platform-crt-objects.patch"
+    # Codec2 service: the extended seccomp policy the port's Android.bp names but does not ship
+    cp "$here/port-fixes/android.hardware.media.c2-firefly-extended-seccomp_policy" \
+        "$P/device/firefly/rk3288/media/codec2/"
+    # Mesa build glue: GloDroid aospext's cross file, missing from the port
+    curl -fsSL -o "$P/graphics/aospext/tools/meson_aosp_cross.cfg" \
+        "https://raw.githubusercontent.com/GloDroid/aospext/$aospext_commit/tools/meson_aosp_cross.cfg"
+    done_ fixes
+fi
+
+if ! has mesa; then
+    stage "native Mesa tools"
+    bash "$P/graphics/host-tools/build.sh" "$A" "$W/tools/mesa-native"
+    done_ mesa
+fi
+
+if ! has install; then
+    stage "install the port into the AOSP tree"
+    bash "$P/build.sh" install
+    done_ install
+fi
+
+media=$A/device/firefly/rk3288/media
+if ! has ndk; then
+    stage "NDK sysroot and C runtime objects (needed by FFmpeg)"
+    # the build graph names the FFmpeg libraries before they exist: use empty stand-ins
+    mkdir -p "$media/prebuilts/arm"
+    for l in libavcodec libavutil libswscale; do
+        [ -e "$media/prebuilts/arm/$l.so" ] || : > "$media/prebuilts/arm/$l.so"
+    done
+    in_builder aosp_firefly_rk3288 ndk_sysroot crtbegin_so crtbegin_dynamic crtend_so crtend_android
+    done_ ndk
+fi
+
+if ! has ffmpeg; then
+    stage "FFmpeg with V4L2 request support"
+    docker run --rm --init --user "$(id -u):$(id -g)" --env HOME="$W/.home" --volume "$W:$W" \
+        --workdir "$P" "$image" python3 "$P/device/firefly/rk3288/media/build-ffmpeg.py" \
+        --aosp "$A" --work "$W/ffmpeg-release"
+    bash "$P/build.sh" install
+    for l in libavcodec libavutil libswscale; do
+        [ -s "$media/prebuilts/arm/$l.so" ] || { echo "FFmpeg did not produce $l.so"; exit 1; }
+    done
+    done_ ffmpeg
+fi
+
+stage "HELLO device configuration"
+mkdir -p "$A/device/solaborate"
+rsync -a --delete --exclude prebuilts "$here/device/solaborate/hello/" "$A/device/solaborate/hello/"
+mkdir -p "$A/device/solaborate/hello/prebuilts"
+for f in zImage rk3288-hello.dtb; do
+    cp "$repo/kernel/out-android/$f" "$A/device/solaborate/hello/prebuilts/" ||
+        { echo "Build the kernel first: kernel/build-test-kernel.sh --android"; exit 1; }
+done
+
+stage "Android build (aosp_hello)"
+in_builder aosp_hello droid
+stage "done: $A/out/target/product/hello"

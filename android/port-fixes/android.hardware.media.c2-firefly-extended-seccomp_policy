@@ -1,0 +1,26 @@
+# Additional syscalls for the FFmpeg (V4L2 request) Codec2 service on RK3288, arm32.
+# Only syscalls not already allowed by the AOSP default arm policy are listed here.
+pwrite64: 1
+statx: 1
+faccessat2: 1
+poll: 1
+ppoll_time64: 1
+pselect6: 1
+pselect6_time64: 1
+epoll_create1: 1
+epoll_ctl: 1
+epoll_pwait: 1
+eventfd2: 1
+dup3: 1
+fcntl64: 1
+clock_gettime64: 1
+clock_nanosleep: 1
+clock_nanosleep_time64: 1
+sched_getaffinity: 1
+sched_setaffinity: 1
+sysinfo: 1
+uname: 1
+futex_time64: 1
+set_robust_list: 1
+clone3: 1
+membarrier: 1

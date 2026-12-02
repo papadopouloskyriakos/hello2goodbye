@@ -1,0 +1,18 @@
+diff --git a/device/firefly/rk3288/media/build-ffmpeg.py b/device/firefly/rk3288/media/build-ffmpeg.py
+index a27b7f9..89d20ab 100755
+--- a/device/firefly/rk3288/media/build-ffmpeg.py
++++ b/device/firefly/rk3288/media/build-ffmpeg.py
+@@ -85,8 +85,11 @@ def main():
+         raise SystemExit('Build the AOSP NDK sysroot first: m ndk_sysroot')
+     crt.mkdir(exist_ok=True)
+     for name in ('crtbegin_so', 'crtbegin_dynamic', 'crtend_so', 'crtend_android'):
+-        candidates = list((aosp / f'out/soong/.intermediates/bionic/libc/{name}').glob(
+-            f'android_vendor_arm_armv7-a-neon_*/{name}.o'))
++        base = aosp / f'out/soong/.intermediates/bionic/libc/{name}'
++        candidates = list(base.glob(f'android_vendor_arm_armv7-a-neon_*/{name}.o'))
++        # HELLO build: when no vendor variant was produced, use the platform variant's final object
++        candidates += sorted(base.glob(f'android_arm_armv7-a-neon_cortex-a15/addrsig/{name}.o'))
++        candidates += sorted(base.glob(f'android_arm_armv7-a-neon_cortex-a15/{name}.o'))
+         if not candidates:
+             raise SystemExit(f'Build AOSP ARM32 {name} first (m {name})')
+         shutil.copyfile(candidates[0], crt / f'{name}.o')
