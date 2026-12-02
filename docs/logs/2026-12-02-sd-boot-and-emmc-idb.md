@@ -36,5 +36,18 @@ Reset -> boot ROM skips the eMMC, runs our boot block from the card -> SPL -> U-
 card (banner on the network console 8 s after reset) -> Android 17 (USB adb at 82 s,
 `sys.boot_completed=1` at 136 s uptime). No laptop loader involved.
 
-Not yet tested: the RES key with the active (not record-only) check; the watchdog is not visible
-to Linux after U-Boot (no /sys/class/watchdog), so the dead-man's switch covers SPL and U-Boot only.
+## RES key, active check (23:09)
+
+U-Boot with the active RES check written to the card (read back identical), booted from the card
+(Android up). Owner held RES, power-cycled, kept holding about 15 s: the HELLO enumerated as mask ROM
+9 s after power-on instead of booting Android. Breadcrumb afterwards (read through fastboot
+`itest` results): top byte 0x4b (written by the RES check), both ADC readings <= 3. The diagnostic
+U-Boot was then accepted by `rkdeveloptool db` (usable mask ROM). Without RES the same U-Boot boots
+Android normally (several boots).
+
+Also verified: from running Android 17 as root, `devmem 0xff730094 4 0xef08a53c` followed by
+`reboot <unknown reason>` enters mask ROM (the kernel's reboot-mode driver writes nothing for an
+unknown reason).
+
+Still open: the watchdog is not visible to Linux after U-Boot (no /sys/class/watchdog), so the
+dead-man's switch covers SPL and early U-Boot only.
