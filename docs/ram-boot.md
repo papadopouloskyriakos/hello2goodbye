@@ -92,9 +92,10 @@ Without a telnet login it restarts into the bootloader's USB mode by itself afte
 
 ## Known problems
 
-- The camera picture has no automatic exposure or white balance yet (raise `analogue_gain` and
-  `exposure` on the sensor by hand), so it looks green. That is the job of libcamera's rkisp1
-  support with a tuning file for this sensor, still to do.
+- Without `hello-camerad` (android/device/solaborate/hello/camera) running, the camera picture
+  has no automatic exposure or white balance and looks green and dark. It builds as a static
+  program for the test system with `arm-linux-gnueabihf-gcc -static -O2 hello-camerad.c -lm`
+  (kernel UAPI headers from `make headers_install`).
 - Wi-Fi needed several attempts at timing calibration before it came up at 100 MHz; association
   is not tested yet.
 - Bluetooth, the LED ring, the IR remote and the microphone level are not tested on the mainline

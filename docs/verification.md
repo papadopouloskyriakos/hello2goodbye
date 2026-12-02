@@ -16,7 +16,7 @@ driver, with and without `clk_ignore_unused pd_ignore_unused`) each ran for more
 | Ethernet | **Pass** | DHCP, HTTP and telnet to the test system |
 | Wi-Fi | **Partial** | `brcmfmac` loads the stock firmware and NVRAM, `wlan0` comes up; not associated |
 | Bluetooth | **Not tested** | |
-| Camera | **Pass (basic)** | IMX317 found at I2C3 0x1a; 1920x1080 frames through TX1RX1 D-PHY, ISP and main path. Manual exposure and gain only: no automatic exposure or white balance yet, so colours are wrong |
+| Camera | **Pass** | IMX317 found at I2C3 0x1a; 1920x1080 at 30 fps through the TX1RX1 D-PHY, ISP and main path. With `hello-camerad` running (automatic exposure, gray-world white balance, black level, gamma) colours and exposure look natural; contrast is still a little flat. 4K mode not tried |
 | Microphone | **Partial** | codec registered, capture device present; nothing recorded yet |
 | Accelerometer | **Partial** | MMA8452 driver bound; values not read |
 | eMMC, microSD | **Pass** | both detected (read only; nothing written) |

@@ -9,13 +9,16 @@ Status on 2026-12-02: the Android image is building; nothing to flash yet. Done 
   nothing written to the device ([ram-boot.md](ram-boot.md)). Working on that kernel: processor,
   memory, eMMC, microSD, Ethernet, HDMI output through the kernel's own display driver
   (1920x1080), temperature sensors, the sound card (codec and HDMI audio devices), Wi-Fi
-  (interface up; not yet associated) and the camera (IMX317 streaming through the ISP).
+  (interface up; not yet associated) and the camera (IMX317 streaming through the ISP, with
+  automatic exposure and white balance from our own small daemon, `hello-camerad`).
 - The board turns out to be a close relative of the Firefly-RK3288 reference design: the same
   ACT8846 and SYR827/SYR828 power chips and the same Ethernet wiring. The device tree
   ([../kernel/dts/rk3288-hello.dts](../kernel/dts/rk3288-hello.dts)) builds on the mainline
   Firefly one and changes what differs; [wiring.md](wiring.md) has the details.
 - The Android 17 product for the HELLO ([../android/](../android/)) builds on the reference port
-  of the Firefly-RK3288.
+  of the Firefly-RK3288 and has been written to a microSD card; its first boot on the device is
+  next. Apps will see the camera through AOSP's external camera service, patched for the ISP
+  ([../android/aosp-patches/](../android/aosp-patches/)).
 
 ## Why not stay on the stock system
 
@@ -45,7 +48,7 @@ Neither has been tested by this project yet.
 | GPU | Panfrost | follow the Firefly port |
 | Wi-Fi and Bluetooth (AP6356S) | `brcmfmac` works (interface up), `hci_bcm` not tried | firmware and NVRAM from the owner's own stock image ([../android/extract-files.sh](../android/extract-files.sh)) |
 | Audio codec (RT3261) | covered by the `rt5640` driver family | routing for the single microphone input, HDMI playback |
-| Camera (IMX317) | driver ported ([../kernel/drivers/imx317.c](../kernel/drivers/imx317.c)), streams through `rkisp1` | automatic exposure and white balance (libcamera with a tuning file), Android camera HAL. Image quality will differ from stock, because the manufacturer's tuning does not carry over |
+| Camera (IMX317) | driver ported ([../kernel/drivers/imx317.c](../kernel/drivers/imx317.c)), streams through `rkisp1`; exposure and white balance by `hello-camerad` | test in Android through the external camera service; colour tuning. Image quality will differ from stock, because the manufacturer's tuning does not carry over |
 | H.264 encoding for calls | out-of-tree patches | integrate and expose to Android |
 | H.264 decoding | available | as in the Firefly port |
 | LED ring, accelerometer, IR remote | drivers exist for the chip families | low priority |
