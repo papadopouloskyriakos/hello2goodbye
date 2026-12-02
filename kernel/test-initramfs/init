@@ -5,8 +5,10 @@
 # optional log on a microSD card that carries a file named HELLO-TEST-CARD.
 #
 # What it offers, once Ethernet has an address from DHCP:
-#   telnet port 23 (root shell), http port 80: /cgi-bin/status (system report and kernel log)
-#   and /cgi-bin/pstore (log of the previous run, if it crashed and left one in RAM).
+#   telnet port 23 (root shell), http port 80: /cgi-bin/status (system report and kernel log),
+#   /cgi-bin/pstore (log of the previous run, if it crashed and left one in RAM), and
+#   /cgi-bin/loader (restart into the bootloader's USB mode, so the next test can start), and
+#   /cgi-bin/camera (set up the ISP pipeline and capture frames to /frame.nv12, with a log).
 #
 # Self-recovery, so a test never needs someone at the device:
 #   - the watchdog armed by the boot loader is fed from here, so a hung userspace resets the board;
@@ -18,6 +20,8 @@
 /bin/busybox mount -t proc proc /proc
 /bin/busybox mount -t sysfs sysfs /sys
 /bin/busybox mount -t devtmpfs devtmpfs /dev
+/bin/busybox mkdir -p /dev/pts
+/bin/busybox mount -t devpts devpts /dev/pts	# telnetd needs pseudo-terminals
 /bin/busybox --install -s /bin
 export PATH=/bin
 mount -t pstore pstore /sys/fs/pstore 2>/dev/null
@@ -46,6 +50,9 @@ echo "== drm"; for c in /sys/class/drm/card*-*; do echo "$c $(cat $c/status 2>/d
 echo "== thermal"; for z in /sys/class/thermal/thermal_zone*; do echo "$(cat $z/type 2>/dev/null) $(cat $z/temp 2>/dev/null)"; done
 echo "== clocks (enabled, top 60 by rate)"; awk 'NR>2 && $2>0 {print $1, $2, $5}' /sys/kernel/debug/clk/clk_summary 2>/dev/null | sort -k3 -n -r | head -60
 echo "== deferred probes"; cat /sys/kernel/debug/devices_deferred 2>/dev/null
+echo "== sound"; cat /proc/asound/cards 2>/dev/null; ls /dev/snd 2>/dev/null
+echo "== wireless"; ls /sys/class/ieee80211 2>/dev/null; ip link show wlan0 2>/dev/null
+echo "== media"; ls /dev/media* /dev/video* /dev/v4l-subdev* 2>/dev/null
 echo "== dmesg"; dmesg
 CGI
 cat > /www/cgi-bin/pstore <<'CGI'
@@ -53,9 +60,39 @@ cat > /www/cgi-bin/pstore <<'CGI'
 echo "Content-Type: text/plain"; echo
 for f in /sys/fs/pstore/*; do [ -f "$f" ] && { echo "==== $f"; cat "$f"; }; done
 CGI
-chmod +x /www/cgi-bin/status /www/cgi-bin/pstore
+cat > /www/cgi-bin/loader <<'CGI'
+#!/bin/sh
+echo "Content-Type: text/plain"; echo
+echo "restarting into the bootloader USB mode"
+( sleep 1; sync; /bin/reboot-to loader ) >/dev/null 2>&1 &
+CGI
+cat > /www/cgi-bin/camera <<'CGI'
+#!/bin/sh
+# Camera test: IMX317 -> rkisp1 ISP -> main path, 1920x1080 NV12. Query string = frame count.
+echo "Content-Type: text/plain"; echo
+n=${QUERY_STRING:-10}
+M=$(for m in /dev/media*; do media-ctl -d $m -p 2>/dev/null | grep -q rkisp1 && echo $m && break; done)
+[ -n "$M" ] || { echo "no rkisp1 media device"; ls /dev/media* /dev/video* 2>&1; exit 0; }
+S=$(media-ctl -d $M -p | sed -n 's/^- entity [0-9]*: \(imx317 [^ ]*\).*/\1/p' | head -1)
+echo "media device $M, sensor entity: ${S:-none}"
+set -x
+media-ctl -d $M --set-v4l2 "\"$S\":0[fmt:SRGGB10_1X10/1920x1080]"
+media-ctl -d $M --set-v4l2 '"rkisp1_isp":0[fmt:SRGGB10_1X10/1920x1080 crop:(0,0)/1920x1080]'
+media-ctl -d $M --set-v4l2 '"rkisp1_isp":2[fmt:YUYV8_2X8/1920x1080 crop:(0,0)/1920x1080]'
+media-ctl -d $M --set-v4l2 '"rkisp1_resizer_mainpath":0[fmt:YUYV8_2X8/1920x1080 crop:(0,0)/1920x1080]'
+# NV12 on the main path needs the 4:2:0 bus format on the resizer output
+media-ctl -d $M --set-v4l2 '"rkisp1_resizer_mainpath":1[fmt:YUYV8_1_5X8/1920x1080]'
+media-ctl -d $M -p 2>&1
+V=$(media-ctl -d $M -e rkisp1_mainpath)
+v4l2-ctl -d $V -v width=1920,height=1080,pixelformat=NV12 2>&1
+timeout 30 v4l2-ctl -d $V --stream-mmap=4 --stream-skip=$((n-1)) --stream-count=1 --stream-to=/www/frame.nv12 2>&1
+set +x
+ls -l /www/frame.nv12 2>&1
+dmesg | grep -iE "rkisp1|imx317|dphy|csi" | tail -30
+CGI
+chmod +x /www/cgi-bin/status /www/cgi-bin/pstore /www/cgi-bin/loader /www/cgi-bin/camera
 mount -t debugfs debugfs /sys/kernel/debug 2>/dev/null
-echo '<a href="/cgi-bin/status">status</a> <a href="/cgi-bin/pstore">pstore</a>' > /www/index.html
+echo '<a href="/cgi-bin/status">status</a> <a href="/cgi-bin/pstore">pstore</a> <a href="/cgi-bin/loader">restart to loader</a>' > /www/index.html
 
 cat > /etc/udhcpc.script <<'DH'
 #!/bin/sh
