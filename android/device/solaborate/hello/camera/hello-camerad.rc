@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0
+# Camera pipeline setup and automatic exposure / white balance for the HELLO's IMX317 + RK3288 ISP.
+service vendor.hello-camerad /vendor/bin/hello-camerad
+    class main
+    user cameraserver
+    group camera media
+    capabilities

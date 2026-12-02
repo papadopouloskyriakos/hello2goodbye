@@ -1,0 +1,9 @@
+// SPDX-License-Identifier: Apache-2.0
+cc_binary {
+    name: "hello-camerad",
+    vendor: true,
+    srcs: ["hello-camerad.c"],
+    cflags: ["-Wall", "-Wextra", "-Werror", "-Wno-unused-parameter"],
+    shared_libs: ["liblog"],
+    init_rc: ["hello-camerad.rc"],
+}

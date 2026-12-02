@@ -42,6 +42,8 @@ BOARD_KERNEL_CMDLINE := console=ttyS2,115200n8 console=tty1
 BOARD_KERNEL_CMDLINE += androidboot.hardware=hello androidboot.selinux=permissive
 BOARD_KERNEL_CMDLINE += androidboot.verifiedbootstate=orange androidboot.flash.locked=0
 BOARD_KERNEL_CMDLINE += firmware_class.path=/vendor/firmware
+# ISP main path behaves like a webcam for the camera service (kernel/patches/0002)
+BOARD_KERNEL_CMDLINE += rockchip_isp1.webcam_mode=1
 BOARD_RAMDISK_USE_LZ4 := false
 BOARD_USES_GENERIC_KERNEL_IMAGE :=
 BOARD_BOOTIMAGE_PARTITION_SIZE := 67108864
@@ -72,5 +74,6 @@ DEVICE_MANIFEST_FILE := $(FIREFLY_DEVICE_PATH)/manifest.xml
 DEVICE_MATRIX_FILE := $(FIREFLY_DEVICE_PATH)/compatibility_matrix.xml
 DEVICE_FRAMEWORK_COMPATIBILITY_MATRIX_FILE += $(FIREFLY_DEVICE_PATH)/media/framework-compatibility-matrix.xml
 BOARD_VENDOR_SEPOLICY_DIRS += $(FIREFLY_DEVICE_PATH)/sepolicy/vendor
+BOARD_VENDOR_SEPOLICY_DIRS += $(HELLO_DEVICE_PATH)/sepolicy
 
 include $(FIREFLY_DEVICE_PATH)/graphics/BoardConfigGraphics.mk

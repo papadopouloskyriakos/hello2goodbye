@@ -50,6 +50,15 @@ PRODUCT_PACKAGES += \
     tinypcminfo \
     tinycap
 
+# Camera: pipeline setup and 3A (hello-camerad), presented to apps through AOSP's external camera
+# service, patched for the ISP's multi-planar NV12 output (android/aosp-patches)
+PRODUCT_PACKAGES += \
+    hello-camerad \
+    android.hardware.camera.provider-V1-external-service
+PRODUCT_COPY_FILES += \
+    $(HELLO_DEVICE_PATH)/camera/external_camera_config.xml:$(TARGET_COPY_OUT_VENDOR)/etc/external_camera_config.xml \
+    frameworks/native/data/etc/android.hardware.camera.front.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.camera.front.xml
+
 # Codec2 service with FFmpeg and the RK3288 hardware decoder (from the Firefly port)
 PRODUCT_PACKAGES += \
     android.hardware.media.c2-service-firefly \

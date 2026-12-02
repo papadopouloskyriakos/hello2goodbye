@@ -1,0 +1,585 @@
+// SPDX-License-Identifier: Apache-2.0
+/*
+ * hello-camerad: camera pipeline setup and simple 3A for the Solaborate HELLO.
+ *
+ * The HELLO's IMX317 sensor feeds the RK3288 ISP (Linux rkisp1 driver). The ISP produces YUV frames
+ * on its main path video node, which Android's camera service uses like a webcam. This daemon:
+ *
+ *  1. configures the media pipeline once: sensor -> ISP -> main path resizer at the sensor size;
+ *  2. runs automatic exposure and white balance from the ISP's statistics node: exposure time and
+ *     analogue gain on the sensor, colour gains and black level in the ISP (through the params node).
+ *
+ * It only touches the statistics and parameter nodes and the sensor controls, so it runs alongside
+ * whatever opens the main path. Without a running stream it just waits.
+ *
+ * Usage: hello-camerad [-v] [-1]   (-v: log every adjustment; -1: configure the pipeline and exit)
+ */
+
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <math.h>
+#include <poll.h>
+#include <stdarg.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/ioctl.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <sys/sysmacros.h>
+#include <time.h>
+#include <unistd.h>
+
+#include <linux/media.h>
+#include <linux/rkisp1-config.h>
+#include <linux/v4l2-subdev.h>
+#include <linux/videodev2.h>
+
+#ifdef __ANDROID__
+#include <android/log.h>
+#define LOG_TAG "hello-camerad"
+#endif
+
+static int verbose;
+
+static void logmsg(const char *fmt, ...)
+{
+	va_list ap;
+
+	va_start(ap, fmt);
+#ifdef __ANDROID__
+	__android_log_vprint(ANDROID_LOG_INFO, LOG_TAG, fmt, ap);
+#else
+	vfprintf(stderr, fmt, ap);
+	fputc('\n', stderr);
+#endif
+	va_end(ap);
+}
+
+/* ---------------------------------------------------------------- media graph */
+
+struct entity {
+	uint32_t id;
+	char name[64];
+	uint32_t function;
+	char dev[160];
+};
+
+static struct entity ents[32];
+static int n_ents;
+
+static int dev_path(uint32_t major, uint32_t minor, char *out, size_t len)
+{
+	char p[64], line[128];
+	FILE *f;
+
+	snprintf(p, sizeof(p), "/sys/dev/char/%u:%u/uevent", major, minor);
+	f = fopen(p, "r");
+	if (!f)
+		return -1;
+	while (fgets(line, sizeof(line), f)) {
+		if (!strncmp(line, "DEVNAME=", 8)) {
+			line[strcspn(line, "\n")] = 0;
+			snprintf(out, len, "/dev/%s", line + 8);
+			fclose(f);
+			return 0;
+		}
+	}
+	fclose(f);
+	return -1;
+}
+
+static int open_media(void)
+{
+	struct media_device_info info;
+	char p[32];
+
+	for (int i = 0; i < 8; i++) {
+		snprintf(p, sizeof(p), "/dev/media%d", i);
+		int fd = open(p, O_RDWR | O_CLOEXEC);
+		if (fd < 0)
+			continue;
+		memset(&info, 0, sizeof(info));
+		if (!ioctl(fd, MEDIA_IOC_DEVICE_INFO, &info) && !strcmp(info.driver, "rkisp1"))
+			return fd;
+		close(fd);
+	}
+	return -1;
+}
+
+static int load_entities(int mfd)
+{
+	struct media_entity_desc e;
+
+	n_ents = 0;
+	memset(&e, 0, sizeof(e));
+	e.id = MEDIA_ENT_ID_FLAG_NEXT;
+	while (n_ents < 32 && !ioctl(mfd, MEDIA_IOC_ENUM_ENTITIES, &e)) {
+		struct entity *x = &ents[n_ents++];
+
+		x->id = e.id;
+		snprintf(x->name, sizeof(x->name), "%s", e.name);
+		x->function = e.type;
+		x->dev[0] = 0;
+		if (e.dev.major || e.dev.minor)
+			dev_path(e.dev.major, e.dev.minor, x->dev, sizeof(x->dev));
+		e.id |= MEDIA_ENT_ID_FLAG_NEXT;
+	}
+	return n_ents;
+}
+
+static const struct entity *find_entity(const char *name)
+{
+	for (int i = 0; i < n_ents; i++)
+		if (!strncmp(ents[i].name, name, strlen(name)))
+			return &ents[i];
+	return NULL;
+}
+
+static const struct entity *find_sensor(void)
+{
+	for (int i = 0; i < n_ents; i++)
+		if (ents[i].function == MEDIA_ENT_F_CAM_SENSOR)
+			return &ents[i];
+	return find_entity("imx317");
+}
+
+static int set_fmt(int fd, uint32_t pad, uint32_t code, uint32_t w, uint32_t h)
+{
+	struct v4l2_subdev_format f;
+
+	memset(&f, 0, sizeof(f));
+	f.which = V4L2_SUBDEV_FORMAT_ACTIVE;
+	f.pad = pad;
+	f.format.code = code;
+	f.format.width = w;
+	f.format.height = h;
+	f.format.field = V4L2_FIELD_NONE;
+	return ioctl(fd, VIDIOC_SUBDEV_S_FMT, &f);
+}
+
+static int set_crop(int fd, uint32_t pad, uint32_t w, uint32_t h)
+{
+	struct v4l2_subdev_selection s;
+
+	memset(&s, 0, sizeof(s));
+	s.which = V4L2_SUBDEV_FORMAT_ACTIVE;
+	s.pad = pad;
+	s.target = V4L2_SEL_TGT_CROP;
+	s.r.width = w;
+	s.r.height = h;
+	return ioctl(fd, VIDIOC_SUBDEV_S_SELECTION, &s);
+}
+
+/* sensor -> ISP -> main path resizer at the sensor's size; returns 0 on success */
+static int configure_pipeline(uint32_t *w, uint32_t *h)
+{
+	const struct entity *sen = find_sensor(), *isp = find_entity("rkisp1_isp"),
+			    *rsz = find_entity("rkisp1_resizer_mainpath");
+	struct v4l2_subdev_format sf;
+	int sfd, ifd, rfd, ret = 0;
+
+	if (!sen || !isp || !rsz || !sen->dev[0] || !isp->dev[0] || !rsz->dev[0]) {
+		logmsg("camera pipeline entities not found");
+		return -1;
+	}
+	sfd = open(sen->dev, O_RDWR | O_CLOEXEC);
+	ifd = open(isp->dev, O_RDWR | O_CLOEXEC);
+	rfd = open(rsz->dev, O_RDWR | O_CLOEXEC);
+	if (sfd < 0 || ifd < 0 || rfd < 0) {
+		logmsg("cannot open the pipeline subdevices: %s", strerror(errno));
+		ret = -1;
+		goto out;
+	}
+
+	memset(&sf, 0, sizeof(sf));
+	sf.which = V4L2_SUBDEV_FORMAT_ACTIVE;
+	sf.pad = 0;
+	if (ioctl(sfd, VIDIOC_SUBDEV_G_FMT, &sf)) {
+		ret = -1;
+		goto out;
+	}
+	*w = sf.format.width;
+	*h = sf.format.height;
+
+	ret |= set_fmt(ifd, 0, sf.format.code, *w, *h);		/* ISP sink: Bayer */
+	ret |= set_crop(ifd, 0, *w, *h);
+	ret |= set_fmt(ifd, 2, MEDIA_BUS_FMT_YUYV8_2X8, *w, *h);	/* ISP source: YUV */
+	ret |= set_crop(ifd, 2, *w, *h);
+	ret |= set_fmt(rfd, 0, MEDIA_BUS_FMT_YUYV8_2X8, *w, *h);	/* resizer sink */
+	ret |= set_crop(rfd, 0, *w, *h);
+	ret |= set_fmt(rfd, 1, MEDIA_BUS_FMT_YUYV8_1_5X8, *w, *h);	/* resizer source: 4:2:0 */
+	logmsg("pipeline %s %ux%u -> ISP -> main path: %s", sen->name, *w, *h, ret ? "FAILED" : "ok");
+out:
+	if (sfd >= 0)
+		close(sfd);
+	if (ifd >= 0)
+		close(ifd);
+	if (rfd >= 0)
+		close(rfd);
+	return ret ? -1 : 0;
+}
+
+/* ---------------------------------------------------------------- video meta nodes */
+
+struct mbuf {
+	void *p;
+	size_t len;
+};
+
+static int setup_meta(const char *dev, enum v4l2_buf_type type, uint32_t fourcc, struct mbuf *b,
+		      int n)
+{
+	struct v4l2_format f;
+	struct v4l2_requestbuffers rb;
+	int fd = open(dev, O_RDWR | O_NONBLOCK | O_CLOEXEC);
+
+	if (fd < 0)
+		return -1;
+	memset(&f, 0, sizeof(f));
+	f.type = type;
+	f.fmt.meta.dataformat = fourcc;
+	if (ioctl(fd, VIDIOC_S_FMT, &f))
+		goto fail;
+	memset(&rb, 0, sizeof(rb));
+	rb.count = n;
+	rb.type = type;
+	rb.memory = V4L2_MEMORY_MMAP;
+	if (ioctl(fd, VIDIOC_REQBUFS, &rb) || rb.count < (unsigned)n)
+		goto fail;
+	for (int i = 0; i < n; i++) {
+		struct v4l2_buffer vb;
+
+		memset(&vb, 0, sizeof(vb));
+		vb.type = type;
+		vb.memory = V4L2_MEMORY_MMAP;
+		vb.index = i;
+		if (ioctl(fd, VIDIOC_QUERYBUF, &vb))
+			goto fail;
+		b[i].len = vb.length;
+		b[i].p = mmap(NULL, vb.length, PROT_READ | PROT_WRITE, MAP_SHARED, fd, vb.m.offset);
+		if (b[i].p == MAP_FAILED)
+			goto fail;
+	}
+	return fd;
+fail:
+	logmsg("cannot set up %s: %s", dev, strerror(errno));
+	close(fd);
+	return -1;
+}
+
+static int qbuf(int fd, enum v4l2_buf_type type, int index, size_t bytes)
+{
+	struct v4l2_buffer vb;
+
+	memset(&vb, 0, sizeof(vb));
+	vb.type = type;
+	vb.memory = V4L2_MEMORY_MMAP;
+	vb.index = index;
+	vb.bytesused = bytes;
+	return ioctl(fd, VIDIOC_QBUF, &vb);
+}
+
+static int dqbuf(int fd, enum v4l2_buf_type type)
+{
+	struct v4l2_buffer vb;
+
+	memset(&vb, 0, sizeof(vb));
+	vb.type = type;
+	vb.memory = V4L2_MEMORY_MMAP;
+	if (ioctl(fd, VIDIOC_DQBUF, &vb))
+		return -1;
+	return vb.index;
+}
+
+/* ---------------------------------------------------------------- sensor controls */
+
+static int get_ctrl_range(int fd, uint32_t id, int32_t *min, int32_t *max)
+{
+	struct v4l2_queryctrl q;
+
+	memset(&q, 0, sizeof(q));
+	q.id = id;
+	if (ioctl(fd, VIDIOC_QUERYCTRL, &q))
+		return -1;
+	*min = q.minimum;
+	*max = q.maximum;
+	return 0;
+}
+
+static int set_ctrl(int fd, uint32_t id, int32_t v)
+{
+	struct v4l2_control c = { .id = id, .value = v };
+
+	return ioctl(fd, VIDIOC_S_CTRL, &c);
+}
+
+/* ---------------------------------------------------------------- 3A */
+
+#define NB_STATS 4
+#define NB_PARAMS 4
+#define AE_TARGET 46.0		/* mean of the linear (pre-gamma) luma, 8 bit: about 18% grey */
+#define GAMMA 2.2
+#define GAIN_UNIT 128.0		/* sensor analogue gain code for 1.0x */
+#define BLACK_LEVEL 200		/* ISP black level subtraction, 12-bit scale (sensor: 50 @ 10 bit) */
+
+struct state {
+	double r_gain, b_gain;		/* ISP colour gains, 1.0 = unity */
+	double exposure;		/* sensor exposure, lines */
+	double again;			/* sensor analogue gain, code */
+	int32_t exp_min, exp_max, gain_min, gain_max;
+	unsigned frames;
+};
+
+static uint16_t to_q8(double g)
+{
+	long v = lround(g * 256.0);
+
+	if (v < 64)
+		v = 64;
+	if (v > 1023)
+		v = 1023;
+	return (uint16_t)v;
+}
+
+/*
+ * Output gamma for the V10 ISP: 17 points over the 12-bit input. In logarithmic mode the hardware
+ * spaces them densely near black: segment widths 64 x4, 128 x4, 256 x3, 512 x5.
+ */
+static void fill_gamma(uint16_t *y)
+{
+	static const int dx[16] = { 64, 64, 64, 64, 128, 128, 128, 128,
+				    256, 256, 256, 512, 512, 512, 512, 512 };
+	int x = 0;
+
+	for (int i = 0; i < 17; i++) {
+		y[i] = (uint16_t)lround(1023.0 * pow(x / 4096.0, 1.0 / GAMMA));
+		if (i < 16)
+			x += dx[i];
+	}
+	y[16] = 1023;
+}
+
+static void fill_params(struct rkisp1_params_cfg *p, const struct state *s, uint32_t w, uint32_t h)
+{
+	memset(p, 0, sizeof(*p));
+
+	/* measurements: AWB in YCbCr mode over the whole frame, AE means over the whole frame */
+	p->meas.awb_meas_config.awb_wnd.h_size = w;
+	p->meas.awb_meas_config.awb_wnd.v_size = h;
+	p->meas.awb_meas_config.awb_mode = RKISP1_CIF_ISP_AWB_MODE_YCBCR;
+	p->meas.awb_meas_config.min_y = 16;
+	p->meas.awb_meas_config.max_y = 250;
+	p->meas.awb_meas_config.min_c = 16;
+	p->meas.awb_meas_config.max_csum = 250;
+	p->meas.awb_meas_config.awb_ref_cr = 128;
+	p->meas.awb_meas_config.awb_ref_cb = 128;
+	p->meas.awb_meas_config.frames = 0;
+
+	p->meas.aec_config.mode = RKISP1_CIF_ISP_EXP_MEASURING_MODE_1;
+	p->meas.aec_config.autostop = RKISP1_CIF_ISP_EXP_CTRL_AUTOSTOP_0;
+	p->meas.aec_config.meas_window.h_size = w;
+	p->meas.aec_config.meas_window.v_size = h;
+
+	/* black level and colour gains */
+	p->others.bls_config.enable_auto = 0;
+	p->others.bls_config.fixed_val.r = BLACK_LEVEL;
+	p->others.bls_config.fixed_val.gr = BLACK_LEVEL;
+	p->others.bls_config.fixed_val.gb = BLACK_LEVEL;
+	p->others.bls_config.fixed_val.b = BLACK_LEVEL;
+
+	p->others.awb_gain_config.gain_red = to_q8(s->r_gain);
+	p->others.awb_gain_config.gain_green_r = 256;
+	p->others.awb_gain_config.gain_blue = to_q8(s->b_gain);
+	p->others.awb_gain_config.gain_green_b = 256;
+
+	p->others.goc_config.mode = RKISP1_CIF_ISP_GOC_MODE_LOGARITHMIC;
+	fill_gamma(p->others.goc_config.gamma_y);
+
+	p->module_en_update = RKISP1_CIF_ISP_MODULE_AWB | RKISP1_CIF_ISP_MODULE_AEC |
+			      RKISP1_CIF_ISP_MODULE_AWB_GAIN | RKISP1_CIF_ISP_MODULE_BLS |
+			      RKISP1_CIF_ISP_MODULE_GOC;
+	p->module_ens = p->module_en_update;
+	p->module_cfg_update = p->module_en_update;
+}
+
+/* AWB in YCbCr mode measures after the colour gains; undo them to get the sensor's ratios */
+static void run_awb(struct state *s, const struct rkisp1_cif_isp_awb_meas *m)
+{
+	double y = m->mean_y_or_g, cb = m->mean_cb_or_b - 128.0, cr = m->mean_cr_or_r - 128.0;
+	double r = y + 1.402 * cr, g = y - 0.344 * cb - 0.714 * cr, b = y + 1.772 * cb;
+
+	if (m->cnt < 1000 || r <= 1 || g <= 1 || b <= 1)
+		return;
+	r /= s->r_gain;
+	b /= s->b_gain;
+	/* gray world, moved a third of the way per update */
+	s->r_gain += (g / r - s->r_gain) / 3.0;
+	s->b_gain += (g / b - s->b_gain) / 3.0;
+	if (s->r_gain < 0.5)
+		s->r_gain = 0.5;
+	if (s->r_gain > 3.9)
+		s->r_gain = 3.9;
+	if (s->b_gain < 0.5)
+		s->b_gain = 0.5;
+	if (s->b_gain > 3.9)
+		s->b_gain = 3.9;
+}
+
+/* AE: total exposure = lines * gain; spend exposure time first, then gain */
+static int run_ae(struct state *s, const struct rkisp1_cif_isp_ae_stat *ae)
+{
+	double sum = 0, mean, ratio, total, lines, gain;
+
+	for (int i = 0; i < RKISP1_CIF_ISP_AE_MEAN_MAX_V10; i++)
+		sum += ae->exp_mean[i];
+	mean = sum / RKISP1_CIF_ISP_AE_MEAN_MAX_V10;
+	if (mean < 1)
+		mean = 1;
+	ratio = AE_TARGET / mean;
+	if (fabs(ratio - 1.0) < 0.06)
+		return 0;
+	ratio = sqrt(ratio);		/* damping: half the step in log space */
+	if (ratio > 2.0)
+		ratio = 2.0;
+	if (ratio < 0.5)
+		ratio = 0.5;
+
+	total = s->exposure * s->again * ratio;
+	lines = total / GAIN_UNIT;
+	if (lines > s->exp_max)
+		lines = s->exp_max;
+	if (lines < s->exp_min)
+		lines = s->exp_min;
+	gain = total / lines;
+	if (gain > s->gain_max)
+		gain = s->gain_max;
+	if (gain < s->gain_min)
+		gain = s->gain_min;
+	s->exposure = lines;
+	s->again = gain;
+	return 1;
+}
+
+static int now_ms(void)
+{
+	struct timespec t;
+
+	clock_gettime(CLOCK_MONOTONIC, &t);
+	return (int)(t.tv_sec * 1000 + t.tv_nsec / 1000000);
+}
+
+int main(int argc, char **argv)
+{
+	struct mbuf sb[NB_STATS], pb[NB_PARAMS];
+	const struct entity *stats, *params, *sen;
+	struct state s = { .r_gain = 1.8, .b_gain = 1.6, .exposure = 1000, .again = 4 * GAIN_UNIT };
+	int once = 0, mfd, sfd, pfd, cfd, next_param = 0, last_log = 0;
+	uint32_t w = 1920, h = 1080;
+
+	for (int i = 1; i < argc; i++) {
+		if (!strcmp(argv[i], "-v"))
+			verbose = 1;
+		else if (!strcmp(argv[i], "-1"))
+			once = 1;
+	}
+
+	/* the ISP driver may still be probing at boot */
+	for (int i = 0; (mfd = open_media()) < 0; i++) {
+		if (i == 60) {
+			logmsg("no rkisp1 media device");
+			return 1;
+		}
+		sleep(1);
+	}
+	load_entities(mfd);
+	if (configure_pipeline(&w, &h))
+		return 1;
+	if (once)
+		return 0;
+
+	stats = find_entity("rkisp1_stats");
+	params = find_entity("rkisp1_params");
+	sen = find_sensor();
+	if (!stats || !params || !sen)
+		return 1;
+	sfd = setup_meta(stats->dev, V4L2_BUF_TYPE_META_CAPTURE, V4L2_META_FMT_RK_ISP1_STAT_3A, sb,
+			 NB_STATS);
+	pfd = setup_meta(params->dev, V4L2_BUF_TYPE_META_OUTPUT, V4L2_META_FMT_RK_ISP1_PARAMS, pb,
+			 NB_PARAMS);
+	cfd = open(sen->dev, O_RDWR | O_CLOEXEC);
+	if (sfd < 0 || pfd < 0 || cfd < 0)
+		return 1;
+	if (get_ctrl_range(cfd, V4L2_CID_EXPOSURE, &s.exp_min, &s.exp_max) ||
+	    get_ctrl_range(cfd, V4L2_CID_ANALOGUE_GAIN, &s.gain_min, &s.gain_max))
+		return 1;
+
+	for (int i = 0; i < NB_STATS; i++)
+		qbuf(sfd, V4L2_BUF_TYPE_META_CAPTURE, i, 0);
+	/* one parameter buffer waits in the queue, so a new stream starts from the last settings */
+	fill_params(pb[0].p, &s, w, h);
+	qbuf(pfd, V4L2_BUF_TYPE_META_OUTPUT, 0, sizeof(struct rkisp1_params_cfg));
+	next_param = 1;
+	{
+		enum v4l2_buf_type t = V4L2_BUF_TYPE_META_CAPTURE;
+
+		ioctl(sfd, VIDIOC_STREAMON, &t);
+		t = V4L2_BUF_TYPE_META_OUTPUT;
+		ioctl(pfd, VIDIOC_STREAMON, &t);
+	}
+	set_ctrl(cfd, V4L2_CID_EXPOSURE, (int32_t)s.exposure);
+	set_ctrl(cfd, V4L2_CID_ANALOGUE_GAIN, (int32_t)s.again);
+	logmsg("running: %ux%u, exposure %d-%d lines, gain %d-%d", w, h, s.exp_min, s.exp_max,
+	       s.gain_min, s.gain_max);
+
+	for (;;) {
+		struct pollfd pf = { .fd = sfd, .events = POLLIN };
+		const struct rkisp1_stat_buffer *st;
+		int idx, ae_changed;
+
+		if (poll(&pf, 1, 1000) <= 0)
+			continue;
+		idx = dqbuf(sfd, V4L2_BUF_TYPE_META_CAPTURE);
+		if (idx < 0)
+			continue;
+		st = sb[idx].p;
+		s.frames++;
+
+		/* act on every second frame: sensor settings take a frame or two to show */
+		if (s.frames % 2 == 0) {
+			if (st->meas_type & RKISP1_CIF_ISP_STAT_AWB)
+				run_awb(&s, &st->params.awb.awb_mean[0]);
+			ae_changed = (st->meas_type & RKISP1_CIF_ISP_STAT_AUTOEXP) ?
+					     run_ae(&s, &st->params.ae) : 0;
+			if (ae_changed) {
+				set_ctrl(cfd, V4L2_CID_EXPOSURE, (int32_t)s.exposure);
+				set_ctrl(cfd, V4L2_CID_ANALOGUE_GAIN, (int32_t)s.again);
+			}
+
+			/* reclaim finished parameter buffers, then queue the new settings */
+			while (dqbuf(pfd, V4L2_BUF_TYPE_META_OUTPUT) >= 0)
+				;
+			fill_params(pb[next_param].p, &s, w, h);
+			if (!qbuf(pfd, V4L2_BUF_TYPE_META_OUTPUT, next_param,
+				  sizeof(struct rkisp1_params_cfg)))
+				next_param = (next_param + 1) % NB_PARAMS;
+
+			if (verbose || now_ms() - last_log > 10000) {
+				const struct rkisp1_cif_isp_awb_meas *m = &st->params.awb.awb_mean[0];
+
+				unsigned ae = 0;
+
+				for (int i = 0; i < RKISP1_CIF_ISP_AE_MEAN_MAX_V10; i++)
+					ae += st->params.ae.exp_mean[i];
+				logmsg("frame %u: AE %u, AWB Y %u Cb %u Cr %u (n %u) -> gains R %.2f B %.2f, exposure %.0f gain %.2fx",
+				       s.frames, ae / RKISP1_CIF_ISP_AE_MEAN_MAX_V10, m->mean_y_or_g,
+				       m->mean_cb_or_b, m->mean_cr_or_r, m->cnt,
+				       s.r_gain, s.b_gain, s.exposure, s.again / GAIN_UNIT);
+				last_log = now_ms();
+			}
+		}
+		qbuf(sfd, V4L2_BUF_TYPE_META_CAPTURE, idx, 0);
+	}
+}
