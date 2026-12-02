@@ -1,0 +1,64 @@
+From: Kyriakos Papadopoulos
+Subject: [PATCH] regulator: act8865: use VSET1 for ACT8846 REG2-REG4 with active-semi,vsel-high
+
+On the ACT8846, REG2-REG4 take their output voltage from VSET1 when the
+VSEL pin is high and from VSET0 when it is low. The driver honours
+"active-semi,vsel-high" only for the ACT8865 and always programs VSET0 on
+the ACT8846, so on boards that tie VSEL high every voltage set by Linux is
+ignored and the rail stays at the PMIC's power-on default.
+
+The Solaborate HELLO (RK3288, ACT8846 with VSEL high) needs REG4 at 2.5 V;
+after a cold boot it ran at its 2.0 V default (VSET1 0x28, VSET0 0x31) and
+the camera sensor on that supply did not answer on I2C. Earlier tests had
+hidden it: they started from the stock system, whose kernel had already
+programmed VSET1. Setting VSET1 to 2.5 V by hand made the sensor answer at
+once (2026-12-03).
+
+Add an ACT8846 register table with REG2-REG4 on VSET1 and use it when
+active-semi,vsel-high is set, as already done for the ACT8865.
+
+--- a/drivers/regulator/act8865-regulator.c
++++ b/drivers/regulator/act8865-regulator.c
+@@ -529,6 +529,26 @@
+ 	ACT88xx_REG("REG12", ACT8846, REG12, VSET, "inl3"),
+ };
+ 
++/*
++ * With the VSEL pin driven high, REG2-REG4 take their voltage from VSET1; VSET0 is only used with
++ * VSEL low. Boards that tie VSEL high (active-semi,vsel-high) need the VSET1 registers, or voltage
++ * changes never reach the rail and it stays at the chip's power-on default.
++ */
++static const struct regulator_desc act8846_alt_regulators[] = {
++	ACT88xx_REG("REG1", ACT8846, REG1, VSET, "vp1"),
++	ACT88xx_REG("REG2", ACT8846, REG2, VSET1, "vp2"),
++	ACT88xx_REG("REG3", ACT8846, REG3, VSET1, "vp3"),
++	ACT88xx_REG("REG4", ACT8846, REG4, VSET1, "vp4"),
++	ACT88xx_REG("REG5", ACT8846, REG5, VSET, "inl1"),
++	ACT88xx_REG("REG6", ACT8846, REG6, VSET, "inl1"),
++	ACT88xx_REG("REG7", ACT8846, REG7, VSET, "inl1"),
++	ACT88xx_REG("REG8", ACT8846, REG8, VSET, "inl2"),
++	ACT88xx_REG("REG9", ACT8846, REG9, VSET, "inl2"),
++	ACT88xx_REG("REG10", ACT8846, REG10, VSET, "inl3"),
++	ACT88xx_REG("REG11", ACT8846, REG11, VSET, "inl3"),
++	ACT88xx_REG("REG12", ACT8846, REG12, VSET, "inl3"),
++};
++
+ static const struct regulator_desc act8865_regulators[] = {
+ 	ACT88xx_REG("DCDC_REG1", ACT8865, DCDC1, VSET1, "vp1"),
+ 	ACT88xx_REG("DCDC_REG2", ACT8865, DCDC2, VSET1, "vp2"),
+@@ -688,8 +708,13 @@
+ 		off_mask = -1;
+ 		break;
+ 	case ACT8846:
+-		regulators = act8846_regulators;
+-		num_regulators = ARRAY_SIZE(act8846_regulators);
++		if (voltage_select) {
++			regulators = act8846_alt_regulators;
++			num_regulators = ARRAY_SIZE(act8846_alt_regulators);
++		} else {
++			regulators = act8846_regulators;
++			num_regulators = ARRAY_SIZE(act8846_regulators);
++		}
+ 		regmap_config = &act8865_regmap_config;
+ 		off_reg = ACT8846_GLB_OFF_CTRL;
+ 		off_mask = ACT8846_OFF_SYSMASK;
