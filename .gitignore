@@ -13,6 +13,10 @@ logs-live/
 # Third-party documents: link to the source instead of redistributing
 docs/fcc/*.pdf
 
+# Build output of the bootloader and kernel scripts
+bootloader/out/
+kernel/out/
+
 # Built helper binaries
 scripts/alsatool/alsatool
 

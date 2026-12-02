@@ -1,0 +1,217 @@
+diff -ruN a/arch/arm/cpu/armv7/start.S b/arch/arm/cpu/armv7/start.S
+--- a/arch/arm/cpu/armv7/start.S
++++ b/arch/arm/cpu/armv7/start.S
+@@ -37,6 +37,13 @@
+ #endif
+ 
+ reset:
++#if defined(CONFIG_SPL_BUILD) && defined(HELLO_CP) && (HELLO_CP == 11)
++	ldr	r0, =0xff7601b0		/* HELLO checkpoint 11: reset the SoC */
++	ldr	r1, =0x0000fdb9
++	str	r1, [r0]
++9:	b	9b
++	.ltorg
++#endif
+ 	/* Allow the board to save important registers */
+ 	b	save_boot_params
+ save_boot_params_ret:
+diff -ruN a/arch/arm/lib/crt0.S b/arch/arm/lib/crt0.S
+--- a/arch/arm/lib/crt0.S
++++ b/arch/arm/lib/crt0.S
+@@ -90,6 +90,13 @@
+  */
+ 
+ ENTRY(_main)
++#if defined(CONFIG_SPL_BUILD) && defined(HELLO_CP) && (HELLO_CP == 10)
++	ldr	r0, =0xff7601b0		/* HELLO checkpoint 10: reset the SoC */
++	ldr	r1, =0x0000fdb9
++	str	r1, [r0]
++9:	b	9b
++	.ltorg
++#endif
+ 
+ /* Call arch_very_early_init before initializing C runtime environment. */
+ #if CONFIG_IS_ENABLED(ARCH_VERY_EARLY_INIT)
+diff -ruN a/arch/arm/mach-rockchip/bootrom.c b/arch/arm/mach-rockchip/bootrom.c
+--- a/arch/arm/mach-rockchip/bootrom.c
++++ b/arch/arm/mach-rockchip/bootrom.c
+@@ -46,6 +46,12 @@
+  */
+ static bool check_back_to_brom_dnl_flag(void)
+ {
++	/*
++	 * HELLO RAM boot: we are started from mask ROM download mode on purpose, and the
++	 * stock loader leaves the "enter download mode" flag set. Do not hand back to the ROM.
++	 */
++	if (CONFIG_IS_ENABLED(RAM_DEVICE))
++		return false;
+ 	u32 boot_mode;
+ 
+ 	if (CONFIG_ROCKCHIP_BOOT_MODE_REG) {
+diff -ruN a/arch/arm/mach-rockchip/rk3288/rk3288.c b/arch/arm/mach-rockchip/rk3288/rk3288.c
+--- a/arch/arm/mach-rockchip/rk3288/rk3288.c
++++ b/arch/arm/mach-rockchip/rk3288/rk3288.c
+@@ -3,6 +3,7 @@
+  * Copyright (c) 2016 Rockchip Electronics Co., Ltd
+  */
+ #include <common.h>
++#include <fdt_simplefb.h>
+ #include <command.h>
+ #include <dm.h>
+ #include <env.h>
+@@ -140,6 +141,9 @@
+ 
+ int ft_system_setup(void *blob, struct bd_info *bd)
+ {
++	/* HELLO: hand the working HDMI framebuffer to the kernel if its tree has a simple-framebuffer node */
++	if (IS_ENABLED(CONFIG_FDT_SIMPLEFB))
++		fdt_simplefb_enable_and_mem_rsv(blob);
+ 	if (soc_is_rk3288w())
+ 		return ft_rk3288w_setup(blob);
+ 
+diff -ruN a/arch/arm/mach-rockchip/spl-boot-order.c b/arch/arm/mach-rockchip/spl-boot-order.c
+--- a/arch/arm/mach-rockchip/spl-boot-order.c
++++ b/arch/arm/mach-rockchip/spl-boot-order.c
+@@ -100,6 +100,11 @@
+ 
+ void board_boot_order(u32 *spl_boot_list)
+ {
++#if CONFIG_IS_ENABLED(RAM_DEVICE)
++	/* HELLO RAM boot: U-Boot proper was downloaded together with this SPL */
++	spl_boot_list[0] = BOOT_DEVICE_RAM;
++	return;
++#endif
+ 	/* In case of no fdt (or only plat), use spl_boot_device() */
+ 	if (!CONFIG_IS_ENABLED(OF_CONTROL) || CONFIG_IS_ENABLED(OF_PLATDATA)) {
+ 		spl_boot_list[0] = spl_boot_device();
+diff -ruN a/arch/arm/mach-rockchip/spl.c b/arch/arm/mach-rockchip/spl.c
+--- a/arch/arm/mach-rockchip/spl.c
++++ b/arch/arm/mach-rockchip/spl.c
+@@ -4,6 +4,7 @@
+  */
+ 
+ #include <common.h>
++#include <hello_cp.h>
+ #include <debug_uart.h>
+ #include <dm.h>
+ #include <hang.h>
+@@ -110,6 +111,9 @@
+ 
+ void board_init_f(ulong dummy)
+ {
++	if (HELLO_CP)
++		hello_wdt_start();
++	HELLO_CHECKPOINT(1);
+ 	int ret;
+ 
+ 	board_early_init_f();
+diff -ruN a/common/board_f.c b/common/board_f.c
+--- a/common/board_f.c
++++ b/common/board_f.c
+@@ -10,6 +10,7 @@
+  */
+ 
+ #include <common.h>
++#include <hello_cp.h>
+ #include <bloblist.h>
+ #include <bootstage.h>
+ #include <clock_legacy.h>
+@@ -968,6 +969,9 @@
+ 
+ void board_init_f(ulong boot_flags)
+ {
++#ifndef CONFIG_SPL_BUILD
++	HELLO_CHECKPOINT(3);
++#endif
+ 	gd->flags = boot_flags;
+ 	gd->have_console = 0;
+ 
+diff -ruN a/common/board_r.c b/common/board_r.c
+--- a/common/board_r.c
++++ b/common/board_r.c
+@@ -10,6 +10,7 @@
+  */
+ 
+ #include <common.h>
++#include <hello_cp.h>
+ #include <api.h>
+ #include <bootstage.h>
+ #include <cpu_func.h>
+@@ -554,6 +555,7 @@
+ 
+ static int run_main_loop(void)
+ {
++	HELLO_CHECKPOINT(4);
+ #ifdef CONFIG_SANDBOX
+ 	sandbox_main_loop_init();
+ #endif
+diff -ruN a/common/spl/spl.c b/common/spl/spl.c
+--- a/common/spl/spl.c
++++ b/common/spl/spl.c
+@@ -7,6 +7,7 @@
+  */
+ 
+ #include <common.h>
++#include <hello_cp.h>
+ #include <bloblist.h>
+ #include <binman_sym.h>
+ #include <bootstage.h>
+@@ -354,6 +355,7 @@
+ 
+ __weak void __noreturn jump_to_image_no_args(struct spl_image_info *spl_image)
+ {
++	HELLO_CHECKPOINT(2);
+ 	typedef void __noreturn (*image_entry_noargs_t)(void);
+ 
+ 	image_entry_noargs_t image_entry =
+diff -ruN a/include/hello_cp.h b/include/hello_cp.h
+--- /dev/null
++++ b/include/hello_cp.h
+@@ -0,0 +1,21 @@
++/* HELLO bring-up checkpoints: with no console, a SoC reset is the only signal the host can see. */
++#ifndef HELLO_CP_H
++#define HELLO_CP_H
++#ifndef HELLO_CP
++#define HELLO_CP 0
++#endif
++static inline void hello_reset_now(void)
++{
++	*(volatile unsigned int *)0xff7601b0 = 0xfdb9;	/* RK3288 CRU: first global soft reset */
++	for (;;)
++		;
++}
++static inline void hello_wdt_start(void)
++{
++	volatile unsigned int *wdt = (volatile unsigned int *)0xff800000;	/* DesignWare watchdog */
++	wdt[1] = 13;	/* TORR: 2^(16+13) clock cycles */
++	wdt[3] = 0x76;	/* CRR: restart counter */
++	wdt[0] = 0x1;	/* CR: enable, reset on first timeout */
++}
++#define HELLO_CHECKPOINT(n) do { if (HELLO_CP == (n)) hello_reset_now(); } while (0)
++#endif
+diff -ruN a/lib/hang.c b/lib/hang.c
+--- a/lib/hang.c
++++ b/lib/hang.c
+@@ -30,6 +30,10 @@
+ 	bootstage_error(BOOTSTAGE_ID_NEED_RESET);
+ 	if (IS_ENABLED(CONFIG_SANDBOX))
+ 		os_exit(1);
++#ifdef CONFIG_SPL_BUILD
++	/* HELLO: RK3288 CRU first global soft reset */
++	*(volatile unsigned int *)0xff7601b0 = 0xfdb9;
++#endif
+ 	for (;;)
+ 		;
+ }
+Binary files u-boot-2024.01/tools/dtoc/__pycache__/__init__.cpython-312.pyc and src-ram/tools/dtoc/__pycache__/__init__.cpython-312.pyc differ
+Binary files u-boot-2024.01/tools/dtoc/__pycache__/dtb_platdata.cpython-312.pyc and src-ram/tools/dtoc/__pycache__/dtb_platdata.cpython-312.pyc differ
+Binary files u-boot-2024.01/tools/dtoc/__pycache__/fdt.cpython-312.pyc and src-ram/tools/dtoc/__pycache__/fdt.cpython-312.pyc differ
+Binary files u-boot-2024.01/tools/dtoc/__pycache__/fdt_util.cpython-312.pyc and src-ram/tools/dtoc/__pycache__/fdt_util.cpython-312.pyc differ
+Binary files u-boot-2024.01/tools/dtoc/__pycache__/src_scan.cpython-312.pyc and src-ram/tools/dtoc/__pycache__/src_scan.cpython-312.pyc differ
+Binary files u-boot-2024.01/tools/u_boot_pylib/__pycache__/__init__.cpython-312.pyc and src-ram/tools/u_boot_pylib/__pycache__/__init__.cpython-312.pyc differ
+Binary files u-boot-2024.01/tools/u_boot_pylib/__pycache__/command.cpython-312.pyc and src-ram/tools/u_boot_pylib/__pycache__/command.cpython-312.pyc differ
+Binary files u-boot-2024.01/tools/u_boot_pylib/__pycache__/cros_subprocess.cpython-312.pyc and src-ram/tools/u_boot_pylib/__pycache__/cros_subprocess.cpython-312.pyc differ
+Binary files u-boot-2024.01/tools/u_boot_pylib/__pycache__/terminal.cpython-312.pyc and src-ram/tools/u_boot_pylib/__pycache__/terminal.cpython-312.pyc differ
+Binary files u-boot-2024.01/tools/u_boot_pylib/__pycache__/test_util.cpython-312.pyc and src-ram/tools/u_boot_pylib/__pycache__/test_util.cpython-312.pyc differ
+Binary files u-boot-2024.01/tools/u_boot_pylib/__pycache__/tools.cpython-312.pyc and src-ram/tools/u_boot_pylib/__pycache__/tools.cpython-312.pyc differ
+Binary files u-boot-2024.01/tools/u_boot_pylib/__pycache__/tout.cpython-312.pyc and src-ram/tools/u_boot_pylib/__pycache__/tout.cpython-312.pyc differ
