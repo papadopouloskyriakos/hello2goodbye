@@ -13,7 +13,8 @@
 # its zImage and rk3288-hello.dtb into the product. Run android/extract-files.sh for the Wi-Fi
 # firmware (optional; Wi-Fi stays off without it).
 #
-# Usage: build-android.sh [jobs]   (default 16; lower it if the build runs out of memory)
+# Usage: build-android.sh [jobs]   (default 12, right for 32 GB of RAM: the Java steps take about
+#                                  2 GB each, and more jobs than memory allows makes it swap)
 set -euo pipefail
 
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
@@ -21,7 +22,7 @@ repo=$(cd -- "$here/.." && pwd)
 W=${WORK:-$HOME/hello-build}
 A=$W/aosp
 P=$W/android-firefly-rk3288
-jobs=${1:-16}
+jobs=${1:-12}
 image=firefly-android17-builder:20261104
 aospext_commit=8c3075ffb6005b1c317e69d4da4071dc2403e0f9
 export PORT_ROOT=$P FIREFLY_WORK_ROOT=$W FIREFLY_ANDROID_BUILDER_IMAGE=$image
