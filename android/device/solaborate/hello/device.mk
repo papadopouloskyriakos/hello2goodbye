@@ -85,6 +85,10 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/updatable_apex.mk)
 $(call inherit-product, frameworks/native/build/tablet-7in-hdpi-1024-dalvik-heap.mk)
 $(call inherit-product, $(FIREFLY_DEVICE_PATH)/graphics/graphics.mk)
 
+# Boot animation: the hello2goodbye wordmark (bootanimation/make-bootanimation.py)
+PRODUCT_COPY_FILES += \
+    $(HELLO_DEVICE_PATH)/bootanimation/bootanimation.zip:$(TARGET_COPY_OUT_PRODUCT)/media/bootanimation.zip
+
 DEVICE_PACKAGE_OVERLAYS += $(HELLO_DEVICE_PATH)/overlay
 PRODUCT_AAPT_CONFIG := normal large xlarge hdpi xhdpi
 PRODUCT_AAPT_PREF_CONFIG := hdpi
