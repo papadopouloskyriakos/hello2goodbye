@@ -68,7 +68,7 @@ if [ -n "${HELLO_NETCONSOLE:-}" ]; then
     u-boot/scripts/config --file "$work/build/.config" --enable NETCONSOLE
     cmd=$(sed -n 's/^CONFIG_BOOTCOMMAND="\(.*\)"$/\1/p' "$work/build/.config")
     u-boot/scripts/config --file "$work/build/.config" --set-str BOOTCOMMAND \
-        "setenv autoload no; dhcp; setenv ncip $HELLO_NETCONSOLE; setenv stdout \${stdout},nc; setenv stderr \${stderr},nc; setenv hello_kernel_debug loglevel=8 netconsole=6665@\${ipaddr}/eth0,6666@$HELLO_NETCONSOLE/; version; $cmd"
+        "setenv autoload no; dhcp; setenv ncip $HELLO_NETCONSOLE; setenv stdout \${stdout},nc; setenv stderr \${stderr},nc; setenv hello_kernel_debug loglevel=8 printk.devkmsg=on netconsole=6665@\${ipaddr}/eth0,6666@$HELLO_NETCONSOLE/; version; $cmd"
 fi
 make -C u-boot CROSS_COMPILE=arm-linux-gnueabihf- O="$work/build" olddefconfig >/dev/null
 make -C u-boot -j"$jobs" CROSS_COMPILE=arm-linux-gnueabihf- O="$work/build" >/dev/null

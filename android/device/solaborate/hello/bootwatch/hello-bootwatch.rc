@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0
+# Reset the board if Android does not finish booting (see hello-bootwatch.c).
+service vendor.hello-bootwatch /vendor/bin/hello-bootwatch 900
+    user root
+    group root
+    oneshot
+    disabled
+
+on init
+    start vendor.hello-bootwatch
+
+# Debug builds: copy Android's log into the kernel log, so it reaches a network console with it.
+service vendor.logcat2kmsg /system/bin/logcat -b main -b system -b crash -v brief -f /dev/kmsg
+    user root
+    group log
+    seclabel u:r:logpersist:s0
+    oneshot
+    disabled
+
+on post-fs-data && property:ro.debuggable=1
+    start vendor.logcat2kmsg

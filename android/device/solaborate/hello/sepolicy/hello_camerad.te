@@ -6,3 +6,9 @@ init_daemon_domain(hello_camerad)
 allow hello_camerad video_device:chr_file rw_file_perms;
 allow hello_camerad sysfs:file r_file_perms;
 allow hello_camerad sysfs:dir r_dir_perms;
+
+type hello_bootwatch, domain;
+type hello_bootwatch_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(hello_bootwatch)
+allow hello_bootwatch watchdog_device:chr_file rw_file_perms;
+get_prop(hello_bootwatch, boot_status_prop)
