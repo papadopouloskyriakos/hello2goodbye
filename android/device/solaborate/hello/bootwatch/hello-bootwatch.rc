@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Reset the board if Android does not finish booting (see hello-bootwatch.c).
+# Restart the board if Android does not finish booting (see hello-bootwatch.c).
 service vendor.hello-bootwatch /vendor/bin/hello-bootwatch 900
     user root
     group root
@@ -9,13 +9,17 @@ service vendor.hello-bootwatch /vendor/bin/hello-bootwatch 900
 on init
     start vendor.hello-bootwatch
 
-# Debug builds: copy Android's log into the kernel log, so it reaches a network console with it.
-service vendor.logcat2kmsg /system/bin/logcat -b main -b system -b crash -v brief -f /dev/kmsg
+# Debug builds only, for bring-up: a flight recorder on /data (hello-diag.sh), and adb over the
+# network as well as USB. adbd still requires the computer's key (ro.adb.secure=1).
+service vendor.hello-diag /vendor/bin/hello-diag.sh
     user root
-    group log
-    seclabel u:r:logpersist:s0
+    group root log
     oneshot
     disabled
 
+on early-init && property:ro.debuggable=1
+    setprop service.adb.tcp.port 5555
+
 on post-fs-data && property:ro.debuggable=1
-    start vendor.logcat2kmsg
+    mkdir /data/vendor/hello 0770 root log
+    start vendor.hello-diag

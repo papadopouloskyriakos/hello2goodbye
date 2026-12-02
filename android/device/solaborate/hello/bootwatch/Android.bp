@@ -7,3 +7,9 @@ cc_binary {
     shared_libs: ["liblog"],
     init_rc: ["hello-bootwatch.rc"],
 }
+
+sh_binary {
+    name: "hello-diag.sh",
+    vendor: true,
+    src: "hello-diag.sh",
+}

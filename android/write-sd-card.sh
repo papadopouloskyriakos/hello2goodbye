@@ -13,7 +13,9 @@
 # Environment: HELLO_KERNEL, HELLO_DTB to use a kernel or device tree other than the product's;
 # HELLO_QUICK=1 on a card this script already wrote: keep the partitions and system images, write
 # only the boot files and fresh metadata and userdata file systems, plus the images named in
-# HELLO_IMAGES (for example HELLO_IMAGES="system").
+# HELLO_IMAGES (for example HELLO_IMAGES="system"). With HELLO_QUICK, HELLO_KEEP_DATA=1 also keeps
+# metadata and userdata (logs and crash records of the previous boot stay readable, and Android
+# skips its slow first-boot setup). HELLO_EXTRA_ARGS is appended to the kernel command line.
 # Needs: root, sfdisk, mkfs.vfat, e2fsck, resize2fs, partprobe, wipefs
 set -euo pipefail
 prod=${1:?usage: write-sd-card.sh <product out dir> <block device>}
@@ -68,7 +70,7 @@ LABEL android
     LINUX /boot/zImage
     INITRD /boot/ramdisk.img
     FDT /boot/rk3288-hello.dtb
-    APPEND console=ttyS2,115200n8 console=tty1 loglevel=4 androidboot.hardware=hello androidboot.boot_devices=ff0c0000.mmc androidboot.selinux=permissive androidboot.verifiedbootstate=orange androidboot.flash.locked=0 androidboot.serialno=\${serial#} firmware_class.path=/vendor/firmware rockchip_isp1.webcam_mode=1 androidboot.init_fatal_reboot_target=loader \${hello_kernel_debug}
+    APPEND console=ttyS2,115200n8 console=tty1 loglevel=4 androidboot.hardware=hello androidboot.boot_devices=ff0c0000.mmc androidboot.selinux=permissive androidboot.verifiedbootstate=orange androidboot.flash.locked=0 androidboot.serialno=\${serial#} firmware_class.path=/vendor/firmware rockchip_isp1.webcam_mode=1 androidboot.init_fatal_reboot_target=loader log_buf_len=4M ${HELLO_EXTRA_ARGS:-} \${hello_kernel_debug}
 CONF
 sync; umount "$t"; rmdir "$t"
 # full mode writes every system image; quick mode only those named in HELLO_IMAGES
@@ -78,6 +80,10 @@ for p in ${HELLO_QUICK:+${HELLO_IMAGES:-}} ${HELLO_QUICK:-system system_ext prod
 done
 # metadata must be a file system before Android's first stage mounts it (that stage cannot
 # format); userdata is created empty here, Android fills it on first boot
-mkfs.ext4 -q -F -L metadata "$(part metadata)"
-mkfs.ext4 -q -F -L userdata "$(part userdata)"
+if [ -n "${HELLO_QUICK:-}" ] && [ -n "${HELLO_KEEP_DATA:-}" ]; then
+    echo "keeping metadata and userdata"
+else
+    mkfs.ext4 -q -F -L metadata "$(part metadata)"
+    mkfs.ext4 -q -F -L userdata "$(part userdata)"
+fi
 sync; echo "done: $dev"

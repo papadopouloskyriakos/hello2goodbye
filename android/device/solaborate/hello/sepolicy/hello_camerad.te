@@ -10,5 +10,11 @@ allow hello_camerad sysfs:dir r_dir_perms;
 type hello_bootwatch, domain;
 type hello_bootwatch_exec, exec_type, vendor_file_type, file_type;
 init_daemon_domain(hello_bootwatch)
-allow hello_bootwatch watchdog_device:chr_file rw_file_perms;
+set_prop(hello_bootwatch, powerctl_prop)
 get_prop(hello_bootwatch, boot_status_prop)
+
+# Debug-build flight recorder (bootwatch/hello-diag.sh). The device runs SELinux permissive
+# during bring-up; denials are logged, so the needed rules can be written from them later.
+type hello_diag, domain;
+type hello_diag_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(hello_diag)

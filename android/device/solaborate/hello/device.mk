@@ -53,6 +53,7 @@ PRODUCT_PACKAGES += \
 # Camera: pipeline setup and 3A (hello-camerad), presented to apps through AOSP's external camera
 # service, patched for the ISP's multi-planar NV12 output (android/aosp-patches)
 PRODUCT_PACKAGES += hello-bootwatch
+PRODUCT_PACKAGES_DEBUG += hello-diag.sh
 
 PRODUCT_PACKAGES += \
     hello-camerad \
