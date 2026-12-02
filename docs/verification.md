@@ -1,5 +1,27 @@
 # Hardware verification matrix
 
+## Image: mainline Linux 6.18.60 test kernel, started from RAM (no Android yet)
+
+Tested 2026-12-02 with `kernel/build-test-kernel.sh` and `rk3288-hello.dtb`, booted through
+[ram-boot.md](ram-boot.md). Four boot configurations (with and without the kernel's own display
+driver, with and without `clk_ignore_unused pd_ignore_unused`) each ran for more than 200 s.
+
+| Component | Result | Evidence |
+|---|---|---|
+| CPU, RAM | **Pass** | 4 cores, 1.98 GB usable |
+| Power (ACT8846, SYR827/828) | **Pass** | rails at the stock HELLO voltages; board stays up |
+| Temperature sensors | **Pass** | CPU and GPU zones read about 42-44 C |
+| HDMI video | **Pass** | kernel display driver: `HDMI-A-1 connected 1920x1080` |
+| HDMI audio | **Partial** | ALSA device present; nothing played |
+| Ethernet | **Pass** | DHCP, HTTP and telnet to the test system |
+| Wi-Fi | **Partial** | `brcmfmac` loads the stock firmware and NVRAM, `wlan0` comes up; not associated |
+| Bluetooth | **Not tested** | |
+| Camera | **Pass (basic)** | IMX317 found at I2C3 0x1a; 1920x1080 frames through TX1RX1 D-PHY, ISP and main path. Manual exposure and gain only: no automatic exposure or white balance yet, so colours are wrong |
+| Microphone | **Partial** | codec registered, capture device present; nothing recorded yet |
+| Accelerometer | **Partial** | MMA8452 driver bound; values not read |
+| eMMC, microSD | **Pass** | both detected (read only; nothing written) |
+| LED ring, IR remote | **Not tested** | |
+
 ## Image: stock Android 5.1.1 + system edit of 2026-12-02 (network ADB, Solaborate launcher removed)
 
 Tested 2026-12-02 01:10-02:00 CET over network ADB as root. Raw evidence on the owner's laptop under `~/hello2goodbye/logs-live/`.

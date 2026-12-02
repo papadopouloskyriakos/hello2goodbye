@@ -6,8 +6,8 @@ again. It is a development tool for the Android port, and a safe way to try new 
 
 Status: verified 2026-12-02 on one unit. U-Boot starts, shows its console on HDMI, sees the eMMC
 and the microSD card, and accepts commands over fastboot. A Linux 6.18 kernel started this way
-reached a shell with all four cores, 2 GB of RAM, eMMC, microSD and Ethernet working. The kernel's
-own display driver did not work yet in that test (see "Known problems").
+runs stably with all four cores, 2 GB of RAM, eMMC, microSD, Ethernet, HDMI through the kernel's
+own display driver, the temperature sensors, the sound card, Wi-Fi (interface up) and the camera.
 
 ## How it works
 
@@ -61,8 +61,7 @@ control straight back to the ROM; the U-Boot patch ignores that flag in this RAM
 
 4. Start the kernel:
 
-       scripts/boot-kernel-over-usb.sh kernel/out/zImage kernel/out/rk3288-hello-fbdebug.dtb \
-           "console=ttyS2,115200n8 console=tty1 loglevel=7 clk_ignore_unused pd_ignore_unused"
+       scripts/boot-kernel-over-usb.sh kernel/out/zImage kernel/out/rk3288-hello.dtb
 
 5. Find the device on your network (a new DHCP lease) and open the status page.
 
@@ -70,19 +69,35 @@ To go back to stock, unplug the power for a few seconds and plug it back in.
 
 ## Which device tree
 
-- `rk3288-hello-fbdebug.dtb`: the kernel keeps the picture U-Boot set up and uses it as its
-  console; its own display driver is switched off. Use this one for now, with
-  `clk_ignore_unused pd_ignore_unused` on the command line.
-- `rk3288-hello.dtb`: the full description, including the kernel's own display driver. Not working
-  yet.
+- `rk3288-hello.dtb`: the full description, including the kernel's own display driver. Use this
+  one.
+- `rk3288-hello-fbdebug.dtb`: for debugging: the kernel keeps the picture U-Boot set up and uses
+  it as its console, with its own display driver switched off.
+
+## The test system
+
+The test kernel carries a small system in RAM. Once it has an address from DHCP:
+
+- `http://<address>/cgi-bin/status`: kernel version, power rails, temperatures, sound, Wi-Fi,
+  camera device nodes and the full kernel log.
+- `http://<address>/cgi-bin/camera?10`: sets up the camera pipeline (sensor, ISP, main path at
+  1920x1080) and saves one frame, after 10, to `http://<address>/frame.nv12` (raw NV12).
+  Convert it with `ffmpeg -f rawvideo -pix_fmt nv12 -s 1920x1080 -i frame.nv12 frame.png`.
+- `http://<address>/cgi-bin/loader`: restarts into the stock bootloader's USB mode, ready for the
+  next test.
+- `http://<address>/cgi-bin/pstore`: the kernel log of the previous run, if it crashed.
+- telnet port 23: a root shell (no password; use only on your own network).
+
+Without a telnet login it restarts into the bootloader's USB mode by itself after 15 minutes.
 
 ## Known problems
 
-- With the kernel's own display driver enabled, the test did not come up. Not yet understood.
-- The first successful test stopped answering after a few minutes. The likely cause, now fixed in
-  the device tree, is that the Firefly values for the power chip's rails differ from the HELLO's
-  and Linux switched off rails it did not know were needed. Not yet re-tested.
-- Wi-Fi, sound, camera and the LED ring are not working on the mainline kernel yet.
-- A test that hangs can need a power cycle. The scripts arm the hardware watchdog before starting
-  the kernel, and the test system restarts into the stock bootloader's USB mode by itself if nobody
-  logs in within 15 minutes, but a kernel that switches off the board's power cannot recover by itself.
+- The camera picture has no automatic exposure or white balance yet (raise `analogue_gain` and
+  `exposure` on the sensor by hand), so it looks green. That is the job of libcamera's rkisp1
+  support with a tuning file for this sensor, still to do.
+- Wi-Fi needed several attempts at timing calibration before it came up at 100 MHz; association
+  is not tested yet.
+- Bluetooth, the LED ring, the IR remote and the microphone level are not tested on the mainline
+  kernel yet.
+- A kernel that switches off the board's power cannot recover by itself and needs a power cycle.
+  The device tree keeps the power-hold line high; do not change that.
