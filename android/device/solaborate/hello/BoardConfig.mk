@@ -70,6 +70,19 @@ BOARD_USES_METADATA_PARTITION := true
 BOARD_USERDATAIMAGE_FILE_SYSTEM_TYPE := ext4
 BOARD_USERDATAIMAGE_PARTITION_SIZE := 5368709120
 
+# Wi-Fi: AP6356S (BCM4356) with the mainline brcmfmac driver, plain nl80211. The vendor HAL and the
+# supplicant's driver-command library are AOSP's generic nl80211 ones from the emulator.
+BOARD_WLAN_DEVICE := emulator
+BOARD_HOSTAPD_DRIVER := NL80211
+BOARD_WPA_SUPPLICANT_DRIVER := NL80211
+BOARD_HOSTAPD_PRIVATE_LIB := //device/generic/goldfish/wifi/wpa_supplicant_8_lib:lib_driver_cmd_simulated
+BOARD_WPA_SUPPLICANT_PRIVATE_LIB := //device/generic/goldfish/wifi/wpa_supplicant_8_lib:lib_driver_cmd_simulated
+WPA_SUPPLICANT_VERSION := VER_0_8_X
+WIFI_DRIVER_FW_PATH_PARAM := "/dev/null"
+WIFI_DRIVER_FW_PATH_STA := "/dev/null"
+WIFI_DRIVER_FW_PATH_AP := "/dev/null"
+WIFI_HAL_INTERFACE_COMBINATIONS := {{{STA}, 1}}
+
 DEVICE_MANIFEST_FILE := $(FIREFLY_DEVICE_PATH)/manifest.xml
 DEVICE_MATRIX_FILE := $(FIREFLY_DEVICE_PATH)/compatibility_matrix.xml
 DEVICE_FRAMEWORK_COMPATIBILITY_MATRIX_FILE += $(FIREFLY_DEVICE_PATH)/media/framework-compatibility-matrix.xml

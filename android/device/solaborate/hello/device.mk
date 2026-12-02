@@ -59,6 +59,16 @@ PRODUCT_COPY_FILES += \
     $(HELLO_DEVICE_PATH)/camera/external_camera_config.xml:$(TARGET_COPY_OUT_VENDOR)/etc/external_camera_config.xml \
     frameworks/native/data/etc/android.hardware.camera.front.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.camera.front.xml
 
+# Wi-Fi (station only)
+PRODUCT_PACKAGES += \
+    android.hardware.wifi-service \
+    wpa_supplicant
+PRODUCT_VENDOR_PROPERTIES += \
+    wifi.interface=wlan0
+PRODUCT_COPY_FILES += \
+    $(HELLO_DEVICE_PATH)/wifi/wpa_supplicant.conf:$(TARGET_COPY_OUT_VENDOR)/etc/wifi/wpa_supplicant.conf \
+    frameworks/native/data/etc/android.hardware.wifi.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.xml
+
 # Codec2 service with FFmpeg and the RK3288 hardware decoder (from the Firefly port)
 PRODUCT_PACKAGES += \
     android.hardware.media.c2-service-firefly \
