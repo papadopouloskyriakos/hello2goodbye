@@ -57,7 +57,9 @@
 
 	/*
 	 * RT3261-family codec (one microphone on IN2) and HDMI audio on the one I2S controller.
-	 * Not yet tested. rk3288-hello-fbdebug.dts drops the HDMI link (HDMI is off there).
+	 * Microphone capture and HDMI playback verified alone and at the same time on 2026-12-03
+	 * (docs/logs/2026-12-03-hdmi-and-mic-together.md). rk3288-hello-fbdebug.dts drops the HDMI
+	 * link (HDMI is off there).
 	 */
 	sound {
 		compatible = "simple-audio-card";
@@ -65,10 +67,15 @@
 		#address-cells = <1>;
 		#size-cells = <0>;
 
+		/*
+		 * Both links drive the one I2S controller, so they must ask for the same master clock:
+		 * with 256 fs here and 512 fs for HDMI, whichever stream opened second re-clocked the
+		 * other (measured 2026-12-03: double or half speed while both ran).
+		 */
 		simple-audio-card,dai-link@0 {
 			reg = <0>;
 			format = "i2s";
-			mclk-fs = <256>;
+			mclk-fs = <512>;
 
 			cpu {
 				sound-dai = <&i2s>;
@@ -264,13 +271,13 @@
 	 * RT3261-family codec; one microphone signal on IN2, differential.
 	 * With its system clock on MCLK every capture is digital zero, although i2s0_clkout runs at
 	 * 12.288 MHz: the codec gets no usable MCLK on this board. It runs from BCLK1 (64 fs from the
-	 * RK3288 I2S) through its PLL instead (patch 0005; tested 2026-12-03).
+	 * RK3288 I2S) through its PLL instead (patch 0005; tested 2026-12-03). No "mclk" clock is
+	 * given: with one, every open and close of the codec link set the I2S0 output clock (also to
+	 * rate 0 on close), which upset HDMI audio running on the same I2S controller.
 	 */
 	codec: codec@1c {
 		compatible = "realtek,rt5640";
 		reg = <0x1c>;
-		clocks = <&cru SCLK_I2S0_OUT>;
-		clock-names = "mclk";
 		realtek,bclk1-pll-fs = <64>;
 		realtek,in2-differential;
 		#sound-dai-cells = <0>;
