@@ -19,6 +19,8 @@ results per component). Working after boot, with no manual steps:
 - Ethernet with a fixed MAC address, a serial number (both derived from the SoC's eFuse by
   U-Boot), Wi-Fi and Bluetooth up at boot.
 - Zoom installs as a 32-bit app and opens in its tablet layout.
+- A home screen made for the TV and the remote: every app as a large tile, moved through with the
+  D-pad ([logs/2026-12-03-home-screen.md](logs/2026-12-03-home-screen.md)).
 - SELinux enforcing from boot. Android 17's policy expects the kernel to label shared memory
   (`memfd`) itself, which arrived in Linux 6.19; kernel patch 0008 brings that change to 6.18
   ([logs/2026-12-03-selinux.md](logs/2026-12-03-selinux.md)).

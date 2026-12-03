@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: Apache-2.0
+// Home screen for a TV: every launchable app as a large tile, usable with a remote or a pointer.
+android_app {
+    name: "Hello2goodbyeHome",
+    srcs: ["src/**/*.java"],
+    resource_dirs: ["res"],
+    manifest: "AndroidManifest.xml",
+    sdk_version: "current",
+    // privileged, so that the priority of its HOME filter counts and it is the default home app
+    privileged: true,
+    product_specific: true,
+    optimize: {
+        enabled: false,
+    },
+}
