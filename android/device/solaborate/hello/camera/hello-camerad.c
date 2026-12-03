@@ -7,7 +7,8 @@
  *
  *  1. configures the media pipeline once: sensor -> ISP -> main path resizer at the sensor size;
  *  2. runs automatic exposure and white balance from the ISP's statistics node: exposure time and
- *     analogue gain on the sensor, colour gains and black level in the ISP (through the params node);
+ *     analogue gain on the sensor, colour gains and black level in the ISP (through the params node),
+ *     with the ISP's defect pixel correction on (hot pixels);
  *  3. tells the camera HAL how the HELLO is mounted. Standing on a TV the accelerometer's Z axis
  *     reads about -1 g, hanging upside down under it about +1 g; then vendor.hello.camera.inverted
  *     is 1 and the HAL turns the picture by 180 degrees. persist.vendor.hello.camera.mount
@@ -397,6 +398,86 @@ static void fill_gamma(uint16_t *y)
 	y[16] = 1023;
 }
 
+/*
+ * Defect pixel cluster correction (hot and dead pixels), stage 1 with three method sets. The
+ * values are the sets of libcamera's rkisp1 tuning data (src/ipa/rkisp1/data/ov5640.yaml,
+ * CC0-1.0), encoded as libcamera's src/ipa/rkisp1/algorithms/dpcc.cpp does. Each pair is
+ * {green, red-blue}; 0 means the method is not used in that set.
+ */
+struct dpcc_set {
+	uint8_t line_thresh[2], line_mad_fac[2], pg_fac[2], rnd_thresh[2], rg_fac[2];
+	uint8_t ro_limit[2], rnd_offs[2];
+};
+
+static const struct dpcc_set dpcc_sets[RKISP1_CIF_ISP_DPCC_METHODS_MAX] = {
+	{ { 8, 8 }, { 4, 4 }, { 8, 8 }, { 10, 10 }, { 32, 32 }, { 1, 1 }, { 2, 2 } },
+	{ { 24, 32 }, { 16, 24 }, { 6, 8 }, { 0, 0 }, { 0, 0 }, { 2, 2 }, { 0, 0 } },
+	{ { 32, 32 }, { 4, 4 }, { 10, 10 }, { 6, 8 }, { 4, 4 }, { 1, 2 }, { 2, 2 } },
+};
+
+static void fill_dpcc(struct rkisp1_cif_isp_dpcc_config *c)
+{
+	c->mode = RKISP1_CIF_ISP_DPCC_MODE_STAGE1_ENABLE;
+	c->output_mode = RKISP1_CIF_ISP_DPCC_OUTPUT_MODE_STAGE1_INCL_G_CENTER |
+			 RKISP1_CIF_ISP_DPCC_OUTPUT_MODE_STAGE1_INCL_RB_CENTER;
+	for (int i = 0; i < RKISP1_CIF_ISP_DPCC_METHODS_MAX; i++) {
+		const struct dpcc_set *d = &dpcc_sets[i];
+		struct rkisp1_cif_isp_dpcc_methods_config *m = &c->methods[i];
+
+		c->set_use |= 1u << i;
+		if (d->pg_fac[0]) {
+			m->method |= RKISP1_CIF_ISP_DPCC_METHODS_SET_PG_GREEN_ENABLE;
+			m->pg_fac |= RKISP1_CIF_ISP_DPCC_PG_FAC_G(d->pg_fac[0]);
+		}
+		if (d->pg_fac[1]) {
+			m->method |= RKISP1_CIF_ISP_DPCC_METHODS_SET_PG_RED_BLUE_ENABLE;
+			m->pg_fac |= RKISP1_CIF_ISP_DPCC_PG_FAC_RB(d->pg_fac[1]);
+		}
+		if (d->ro_limit[0]) {
+			m->method |= RKISP1_CIF_ISP_DPCC_METHODS_SET_RO_GREEN_ENABLE;
+			c->ro_limits |= RKISP1_CIF_ISP_DPCC_RO_LIMITS_n_G(i, d->ro_limit[0]);
+		}
+		if (d->ro_limit[1]) {
+			m->method |= RKISP1_CIF_ISP_DPCC_METHODS_SET_RO_RED_BLUE_ENABLE;
+			c->ro_limits |= RKISP1_CIF_ISP_DPCC_RO_LIMITS_n_RB(i, d->ro_limit[1]);
+		}
+		if (d->rg_fac[0]) {
+			m->method |= RKISP1_CIF_ISP_DPCC_METHODS_SET_RG_GREEN_ENABLE;
+			m->rg_fac |= RKISP1_CIF_ISP_DPCC_RG_FAC_G(d->rg_fac[0]);
+		}
+		if (d->rg_fac[1]) {
+			m->method |= RKISP1_CIF_ISP_DPCC_METHODS_SET_RG_RED_BLUE_ENABLE;
+			m->rg_fac |= RKISP1_CIF_ISP_DPCC_RG_FAC_RB(d->rg_fac[1]);
+		}
+		if (d->rnd_offs[0]) {
+			m->method |= RKISP1_CIF_ISP_DPCC_METHODS_SET_RND_GREEN_ENABLE;
+			c->rnd_offs |= RKISP1_CIF_ISP_DPCC_RND_OFFS_n_G(i, d->rnd_offs[0]);
+		}
+		if (d->rnd_offs[1]) {
+			m->method |= RKISP1_CIF_ISP_DPCC_METHODS_SET_RND_RED_BLUE_ENABLE;
+			c->rnd_offs |= RKISP1_CIF_ISP_DPCC_RND_OFFS_n_RB(i, d->rnd_offs[1]);
+		}
+		if (d->rnd_thresh[0]) {
+			m->method |= RKISP1_CIF_ISP_DPCC_METHODS_SET_RND_GREEN_ENABLE;
+			m->rnd_thresh |= RKISP1_CIF_ISP_DPCC_RND_THRESH_G(d->rnd_thresh[0]);
+		}
+		if (d->rnd_thresh[1]) {
+			m->method |= RKISP1_CIF_ISP_DPCC_METHODS_SET_RND_RED_BLUE_ENABLE;
+			m->rnd_thresh |= RKISP1_CIF_ISP_DPCC_RND_THRESH_RB(d->rnd_thresh[1]);
+		}
+		if (d->line_thresh[0] || d->line_mad_fac[0]) {
+			m->method |= RKISP1_CIF_ISP_DPCC_METHODS_SET_LC_GREEN_ENABLE;
+			m->line_thresh |= RKISP1_CIF_ISP_DPCC_LINE_THRESH_G(d->line_thresh[0]);
+			m->line_mad_fac |= RKISP1_CIF_ISP_DPCC_LINE_MAD_FAC_G(d->line_mad_fac[0]);
+		}
+		if (d->line_thresh[1] || d->line_mad_fac[1]) {
+			m->method |= RKISP1_CIF_ISP_DPCC_METHODS_SET_LC_RED_BLUE_ENABLE;
+			m->line_thresh |= RKISP1_CIF_ISP_DPCC_LINE_THRESH_RB(d->line_thresh[1]);
+			m->line_mad_fac |= RKISP1_CIF_ISP_DPCC_LINE_MAD_FAC_RB(d->line_mad_fac[1]);
+		}
+	}
+}
+
 static void fill_params(struct rkisp1_params_cfg *p, const struct state *s, uint32_t w, uint32_t h)
 {
 	memset(p, 0, sizeof(*p));
@@ -433,9 +514,11 @@ static void fill_params(struct rkisp1_params_cfg *p, const struct state *s, uint
 	p->others.goc_config.mode = RKISP1_CIF_ISP_GOC_MODE_LOGARITHMIC;
 	fill_gamma(p->others.goc_config.gamma_y);
 
+	fill_dpcc(&p->others.dpcc_config);
+
 	p->module_en_update = RKISP1_CIF_ISP_MODULE_AWB | RKISP1_CIF_ISP_MODULE_AEC |
 			      RKISP1_CIF_ISP_MODULE_AWB_GAIN | RKISP1_CIF_ISP_MODULE_BLS |
-			      RKISP1_CIF_ISP_MODULE_GOC;
+			      RKISP1_CIF_ISP_MODULE_GOC | RKISP1_CIF_ISP_MODULE_DPCC;
 	p->module_ens = p->module_en_update;
 	p->module_cfg_update = p->module_en_update;
 }
