@@ -1,0 +1,11 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Defaults for a fresh install, read by SettingsProvider when it creates its databases (first
+// boot, or after a factory reset). Settings already stored on a device are not changed.
+runtime_resource_overlay {
+    name: "Hello2goodbyeSettingsDefaults",
+    resource_dirs: ["res"],
+    manifest: "AndroidManifest.xml",
+    sdk_version: "current",
+    product_specific: true,
+}

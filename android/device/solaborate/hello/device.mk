@@ -60,6 +60,10 @@ PRODUCT_PACKAGES_DEBUG += hello-diag.sh
 # pointer. Launcher3 stays installed: it provides the recent apps screen and the taskbar.
 PRODUCT_PACKAGES += Hello2goodbyeHome
 
+# Fresh-install settings for a TV-top device (overlay-settings/): the screen stays on for 30
+# minutes without input instead of one.
+PRODUCT_PACKAGES += Hello2goodbyeSettingsDefaults
+
 # Camera: pipeline setup and 3A (hello-camerad), presented to apps through AOSP's external camera
 # service, patched for the ISP's multi-planar NV12 output (android/aosp-patches)
 PRODUCT_PACKAGES += \

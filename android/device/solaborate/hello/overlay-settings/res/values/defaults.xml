@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<resources>
+    <!-- The HELLO drives a TV. AOSP's default turns the screen, and with it the HDMI signal, off
+         after one minute without input, so the TV would lose its picture between two button
+         presses. 30 minutes: an idle HELLO still stops its HDMI output in the end, so a TV that
+         goes to standby without a signal can do so. Meeting apps keep the screen on during a
+         call themselves. -->
+    <integer name="def_screen_off_timeout">1800000</integer>
+</resources>

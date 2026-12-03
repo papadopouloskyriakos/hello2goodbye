@@ -71,3 +71,19 @@ vendor build outputs did not change.
 After installing it: boot to `boot_completed` in 52 s, SELinux enforcing, the three packages gone
 (`pm path` empty), no default phone or SMS app, the home screen without the two tiles, no crashes.
 
+## Screen timeout for a fresh install
+
+AOSP's default turns the screen off after one minute without input; on the HELLO that also
+switches off the HDMI signal, so the TV loses its picture between two button presses. The unit
+used here never showed it, because the screen had been set to stay on at runtime for testing.
+The build now carries an overlay for SettingsProvider
+(`android/device/solaborate/hello/overlay-settings/`) that sets the default to 30 minutes.
+SettingsProvider reads the default only when it creates its databases, on the first boot of a
+fresh install or after a factory reset; settings already stored are not changed.
+
+After installing the product image: `cmd overlay list com.android.providers.settings` shows the
+overlay enabled, and `cmd overlay lookup` returns 1800000 for `def_screen_off_timeout`; boot as
+before, no crashes. Not tested: an actual first boot with an empty data partition (this unit's
+data was kept, and the build allows only one user, so a new user could not be created to get a
+fresh settings database).
+

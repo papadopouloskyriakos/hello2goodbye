@@ -52,10 +52,16 @@ went from 71 to 6. The device tree now sets these limits (`cpu_alert0` 75 C, `cp
 the compiled tree differs from the previous one in those two values only). After installing it,
 the zone reports 75000, 80000 and 90000 from boot.
 
-Not explained yet: in both runs the end of the recording file did not parse cleanly (`ffprobe`:
-"partial file"; the video index stops 18 s and 88 s before the end of the file). The script ends
-the recording with a tap on the shutter button and closes the app 8 s later, which may be too
-early for a file this large; the short recordings of the regular checks are complete.
+In both runs the end of the recording file did not parse cleanly (`ffprobe`: "partial file"; the
+video packets stop 18 s and 88 s before the end of the file). Explained afterwards: the test
+script, not the recording. The script copied the file to the PC with a 30 s time limit on
+`adb pull`, which cut off files above about 490 MB. A third 15-minute run showed it: the file on
+the device was 524.2 MB, the copy ended at about 491.0 MB (where `ffprobe` found a video sample
+cut short: 22,730 of 22,734 bytes); the
+recorder writes its index at the start of the file, so `ffprobe` still saw the full length.
+The scripts now allow 10 minutes for the copy and print both sizes. A fourth 15-minute
+recording, copied whole (529,171,933 bytes on both sides), parsed to the end: 24,821 video frames
+in 898.6 s, 27.6 frames per second, audio 898.9 s.
 
 ## Memory
 
