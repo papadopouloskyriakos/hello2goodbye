@@ -107,6 +107,9 @@ PRODUCT_AAPT_PREF_CONFIG := hdpi
 
 PRODUCT_SYSTEM_PROPERTIES += ro.adb.secure=1
 PRODUCT_PRODUCT_PROPERTIES += ro.setupwizard.mode=DISABLED
+# A shared meeting-room device: no lock screen. Read when the lock settings database is created
+# (first boot with a fresh /data); LockSettingsService.
+PRODUCT_PRODUCT_PROPERTIES += ro.lockscreen.disable.default=true
 
 PRODUCT_COPY_FILES += \
     $(HELLO_DEVICE_PATH)/audio/audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_policy_configuration.xml \
