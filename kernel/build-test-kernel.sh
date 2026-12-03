@@ -43,7 +43,6 @@ if [ ! -d "$linux" ]; then
             patch -p1 -s < "$(ls "$work"/media/patches/camera/$p-*.patch)"
         done
         for p in "$here"/patches/*.patch; do patch -p1 -s < "$p"; done
-        cp "$here/drivers/imx317.c" drivers/media/i2c/imx317.c
         echo 'obj-$(CONFIG_VIDEO_IMX317) += imx317.o' >> drivers/media/i2c/Makefile
         python3 - drivers/media/i2c/Kconfig <<'PY'
 import sys
@@ -59,6 +58,10 @@ open(p, "w").write(t)
 PY
     )
 fi
+
+# out-of-tree driver: copied on every run, so edits reach an existing tree
+cmp -s "$here/drivers/imx317.c" "$linux/drivers/media/i2c/imx317.c" || \
+    cp "$here/drivers/imx317.c" "$linux/drivers/media/i2c/imx317.c"
 
 # static busybox and the reboot helper for the test system
 if [ ! -x busybox.bin ]; then
@@ -139,6 +142,8 @@ grep -q rk3288-hello.dtb "$linux/arch/arm/boot/dts/rockchip/Makefile" || \
 mkdir -p build
 cp firefly/kernel/final/firefly-rk3288-final.config build/.config
 "$linux/scripts/kconfig/merge_config.sh" -m -O build build/.config "$here/hello-test.config" >/dev/null
+[ "$flavor" = android ] && \
+    "$linux/scripts/kconfig/merge_config.sh" -m -O build build/.config "$here/android-base.config" >/dev/null
 if [ "$flavor" = test ]; then
     "$linux/scripts/config" --file build/.config --set-str INITRAMFS_SOURCE "$work/initramfs.list" \
         --disable KERNEL_GZIP --disable INITRAMFS_COMPRESSION_GZIP
