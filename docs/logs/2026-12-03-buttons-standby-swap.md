@@ -33,9 +33,9 @@ init: Command 'swapon_all /vendor/etc/fstab.hello' ... failed: fs_mgr_swapon_all
 ```
 
 **Wakelock.** `init.hello.rc` holds a kernel wakelock so that the system never suspends: system
-suspend has not been tested on this board (its PMIC sleep wiring differs from the Firefly's, and
-Linux has no watchdog here to recover from a resume that hangs). Under enforcing the write failed
-from the first enforcing boot on, so suspend had become possible; none happened
+suspend has not been tested on this board (its PMIC sleep wiring differs from the Firefly's, and a
+resume that hangs would only be ended by the watchdog, 90 s later). Under enforcing the write
+failed from the first enforcing boot on, so suspend had become possible; none happened
 (`/sys/power/suspend_stats/success` 0). Writing `/sys/power/wake_lock` needs write access to the
 file and the capability `block_suspend`. The device policy had a `dontaudit` for that capability,
 so no denial was logged. Fix: allow both for `vendor_init` (AOSP allows the same for `init`).

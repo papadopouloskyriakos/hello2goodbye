@@ -118,6 +118,8 @@ it, otherwise every later boot waits for a confirmation and ends in mask ROM.
 
 - If our bootloader fails before Linux starts, its watchdog resets the HELLO into mask ROM, and
   step 2 above works again. Holding RES at power-on does the same. Both verified 2026-12-02/03.
+- If the running kernel hangs, the same watchdog resets the HELLO after about 90 s and it boots
+  normally. Verified 2026-12-03 ([logs/2026-12-03-watchdog.md](logs/2026-12-03-watchdog.md)).
 - To the stock system: export the eMMC as in step 2 and write your backup back to the disk.
   Not tested: the export was checked against the backup read-only, nothing has been restored.
 

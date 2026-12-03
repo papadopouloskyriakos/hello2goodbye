@@ -12,9 +12,9 @@ on early-init
 
 on init
     # System suspend has not been tested on this board: its PMIC sleep wiring differs from the
-    # Firefly's, and Linux has no watchdog here to recover from a resume that hangs. Until standby
-    # is tested this kernel wakelock keeps the system running; the power key only turns the
-    # display off. (Under SELinux enforcing it needs the vendor_init rule in hello_platform.te.)
+    # Firefly's, and a resume that hangs would only be ended by the watchdog, 90 s later. Until
+    # standby is tested this kernel wakelock keeps the system running; the power key only turns
+    # the display off. (Under SELinux enforcing it needs the vendor_init rule in hello_platform.te.)
     write /sys/power/wake_lock hello_bringup
     write /sys/block/zram0/comp_algorithm lz4
     mkdir /config/usb_gadget/g1 0770 root root
