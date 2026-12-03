@@ -216,6 +216,12 @@
 	keep-power-in-suspend;
 	mmc-pwrseq = <&sdio_pwrseq>;
 	/*
+	 * The SDIO lines are in the 1.8 V "wifi" I/O domain, which comes out of reset in 3.3 V mode;
+	 * tuning fails until the io-domain driver has set it, so the host waits for that driver
+	 * (kernel/patches/0004). Before that, a cold boot left Wi-Fi without wlan0.
+	 */
+	io-domains = <&io_domains>;
+	/*
 	 * Tested 2026-12-02: at SDR104 148.5 MHz the module is detected and the firmware loads, but
 	 * the NVRAM download fails with CRC errors (-84); without UHS at 50 MHz (stock's setting)
 	 * initialisation itself fails with -84. Keep SDR104 timing (tuned sample phase) at 100 MHz.

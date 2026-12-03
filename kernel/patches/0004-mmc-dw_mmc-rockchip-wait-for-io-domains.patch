@@ -1,0 +1,61 @@
+mmc: dw_mmc-rockchip: wait for the I/O voltage domains named by "io-domains"
+
+The Solaborate HELLO's AP6356S Wi-Fi module sits behind the 1.8 V "wifi" I/O domain. On a cold
+boot the SDIO host probed before the io-domain driver had switched that domain out of its 3.3 V
+reset mode, tuning failed ("All phases bad") and wlan0 never appeared; re-binding the host once
+the domain was set brought the module up (tested 2026-12-03).
+
+--- a/drivers/mmc/host/dw_mmc-rockchip.c	2026-12-03 01:35:07.837351362 +0100
++++ b/drivers/mmc/host/dw_mmc-rockchip.c	2026-12-03 01:35:08.016364977 +0100
+@@ -9,6 +9,7 @@
+ #include <linux/hw_bitfield.h>
+ #include <linux/mmc/host.h>
+ #include <linux/of_address.h>
++#include <linux/of_platform.h>
+ #include <linux/mmc/slot-gpio.h>
+ #include <linux/pm_runtime.h>
+ #include <linux/slab.h>
+@@ -553,6 +554,32 @@
+ };
+ MODULE_DEVICE_TABLE(of, dw_mci_rockchip_match);
+ 
++/*
++ * The host's pins are in a Rockchip I/O voltage domain whose mode (1.8 V or 3.3 V) the io-domain
++ * driver sets from the supply voltage when it binds. Nothing orders that before this driver, and
++ * a 1.8 V SDIO module behind a domain still in its 3.3 V reset mode fails tuning. A board names
++ * the io-domain device with an "io-domains" phandle to have the host wait for it.
++ */
++static int dw_mci_rockchip_wait_io_domains(struct device *dev)
++{
++	struct platform_device *iod;
++	struct device_node *np;
++	bool bound;
++
++	np = of_parse_phandle(dev->of_node, "io-domains", 0);
++	if (!np)
++		return 0;
++	iod = of_find_device_by_node(np);
++	of_node_put(np);
++	if (!iod)
++		return dev_err_probe(dev, -EPROBE_DEFER, "I/O voltage domains not created yet\n");
++	bound = device_is_bound(&iod->dev);
++	put_device(&iod->dev);
++	if (!bound)
++		return dev_err_probe(dev, -EPROBE_DEFER, "waiting for the I/O voltage domains\n");
++	return 0;
++}
++
+ static int dw_mci_rockchip_probe(struct platform_device *pdev)
+ {
+ 	const struct dw_mci_drv_data *drv_data;
+@@ -562,6 +589,10 @@
+ 	if (!pdev->dev.of_node)
+ 		return -ENODEV;
+ 
++	ret = dw_mci_rockchip_wait_io_domains(&pdev->dev);
++	if (ret)
++		return ret;
++
+ 	match = of_match_node(dw_mci_rockchip_match, pdev->dev.of_node);
+ 	drv_data = match->data;
+ 
