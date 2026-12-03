@@ -47,6 +47,7 @@ unit: the board uses the ACT8846.
 | Speaker amplifier control | GPIO7_B7 | low |
 | Headset detect | GPIO7_A7 | low |
 | Power key | GPIO0_A5 | low |
+| Second button ("receive" in the stock tree; position on the case unknown) | GPIO7_B2 | low |
 | microSD card detect | GPIO6_C6 | |
 | USB host port power enable | GPIO7_B4 | |
 | USB OTG port power enable | GPIO0_B4 | |

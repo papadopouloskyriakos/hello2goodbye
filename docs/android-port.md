@@ -64,7 +64,7 @@ Neither has been tested by this project yet.
 | Camera (IMX317) | driver ported ([../kernel/drivers/imx317.c](../kernel/drivers/imx317.c)), streams through `rkisp1`; exposure and white balance by `hello-camerad` | works in Android; colour tuning remains. Image quality will differ from stock, because the manufacturer's tuning does not carry over |
 | H.264 encoding for calls | out-of-tree patches | integrate and expose to Android |
 | H.264 decoding | available | as in the Firefly port |
-| IR remote | `gpio-ir-recv` with the stock key table as kernel map `rc-hello` (patch 0007) | button test; power button and standby |
+| IR remote, case buttons | `gpio-ir-recv` with the stock key table as kernel map `rc-hello` (patch 0007); both case buttons in `gpio-keys` | the power button puts Android in standby (display and HDMI off, system running); pressing the buttons by hand remains |
 | Accelerometer (MMA8452) | `mma8452` IIO driver | done for the camera: `hello-camerad` reads it and the camera HAL turns the picture when the HELLO hangs upside down (AOSP patch 0003) |
 | LED ring (SN3731) | no mainline driver; power on GPIO7_B1 | done as a camera-in-use light: `hello-camerad` drives it over I2C |
 | Bootloader | the stock one cannot start a mainline kernel with its device tree | done: mainline U-Boot installed on the eMMC |

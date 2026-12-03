@@ -27,8 +27,11 @@ key 8 7
 key 9 8
 key 10 9
 
-# Not mapped:
-# 116 (KEY_POWER): stock used it for standby. It stays unmapped until standby and wake-up by the
-#     remote have been tested here; until then one press could leave the HELLO unreachable.
-# 183, 184 (KEY_F13, KEY_F14): stock mapped them to TV_MEDIA_CALL and TV_MEDIA_ENDCALL, Rockchip
-#     additions that AOSP does not have.
+# Standby: the display and the TV signal go off, the system keeps running (init.hello.rc holds a
+# wakelock until system suspend is tested), so the remote stays live and a second press wakes it.
+key 116 POWER
+
+# Stock mapped these to TV_MEDIA_CALL and TV_MEDIA_ENDCALL, Rockchip additions that AOSP does not
+# have; here they are F13 and F14 as in AOSP's Generic.kl, like the case's second button (F13).
+key 183 F13
+key 184 F14

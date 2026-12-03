@@ -203,6 +203,20 @@
 };
 
 /*
+ * Second button of the stock tree ("receive", GPIO7_B2, active low, KEY_F13, wake-up source), next
+ * to the power key (GPIO0_A5, as on the Firefly). Where it sits on the case is not known; it reads
+ * high (not pressed) at rest.
+ */
+&keys {
+	key-receive {
+		gpios = <&gpio7 RK_PB2 GPIO_ACTIVE_LOW>;
+		label = "receive";
+		linux,code = <KEY_F13>;
+		wakeup-source;
+	};
+};
+
+/*
  * IR receiver sits on the PWM0 pin, used here as a plain GPIO. The HELLO's own remote (NEC,
  * address 0x08) is decoded with the stock key table (patch 0007).
  */

@@ -62,5 +62,9 @@ hal_client_domain(keystore, hal_gatekeeper)
 # Block device sysfs (genfs_contexts): init.rc sets the eMMC's discard size.
 allow init sysfs_devices_block:file w_file_perms;
 
-# init's subcontext asks for EPOLLWAKEUP; without the capability the kernel ignores the flag.
-dontaudit vendor_init self:capability2 block_suspend;
+# Kernel wakelock: init.hello.rc writes /sys/power/wake_lock until system suspend is tested on this
+# board, which needs the file and CAP_BLOCK_SUSPEND. The capability used to be a dontaudit here (for
+# the EPOLLWAKEUP flag of init's subcontext); under enforcing the write then failed with EPERM and
+# nothing was logged.
+allow vendor_init sysfs_wake_lock:file w_file_perms;
+allow vendor_init self:capability2 block_suspend;
