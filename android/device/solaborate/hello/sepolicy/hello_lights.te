@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Light HAL for the LED ring (lights/hello-lights.cpp). It runs in AOSP's hal_light_default domain
+# (file_contexts) and is the only user of the SN3731 on I2C1.
+type hello_led_device, dev_type;
+allow hal_light_default hello_led_device:chr_file rw_file_perms;
+# the camera light (vendor.hello.camera.streaming) and the boot pulse (sys.boot_completed)
+get_prop(hal_light_default, vendor_hello_camera_prop)
+get_prop(hal_light_default, boot_status_prop)

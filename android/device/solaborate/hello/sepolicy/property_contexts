@@ -26,3 +26,5 @@ vendor.hello.trial_ok                   u:object_r:vendor_hello_trial_prop:s0 ex
 # overrides the accelerometer.
 vendor.hello.camera.inverted            u:object_r:vendor_hello_camera_prop:s0 exact bool
 persist.vendor.hello.camera.mount       u:object_r:vendor_hello_camera_prop:s0 exact enum auto upright inverted
+# 1 while the camera streams: set by hello-camerad, read by the light HAL (camera light)
+vendor.hello.camera.streaming           u:object_r:vendor_hello_camera_prop:s0 exact bool

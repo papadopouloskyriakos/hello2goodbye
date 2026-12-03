@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0
+# Light HAL for the HELLO's LED ring (hello-lights.cpp). Class hal starts it early, so the ring
+# pulses while Android boots.
+service vendor.light-hello /vendor/bin/hw/android.hardware.lights-service.hello
+    class hal
+    user system
+    group system

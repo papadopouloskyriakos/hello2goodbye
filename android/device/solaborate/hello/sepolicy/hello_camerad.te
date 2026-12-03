@@ -13,10 +13,7 @@ allow hello_camerad sysfs:dir r_dir_perms;
 vendor_internal_prop(vendor_hello_camera_prop)
 set_prop(hello_camerad, vendor_hello_camera_prop)
 get_prop(hal_camera_default, vendor_hello_camera_prop)
-# LED ring (SN3731 on I2C1), lit while the camera streams; it pulses until sys.boot_completed.
-type hello_led_device, dev_type;
-allow hello_camerad hello_led_device:chr_file rw_file_perms;
-get_prop(hello_camerad, boot_status_prop)
+# vendor.hello.camera.streaming: the light HAL (hello_lights.te) lights the LED ring while it is 1.
 
 type hello_bootwatch, domain;
 type hello_bootwatch_exec, exec_type, vendor_file_type, file_type;

@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: Apache-2.0
+// Light HAL for the LED ring: camera light, app colours and effects (LightsManager), boot pulse.
+cc_binary {
+    name: "android.hardware.lights-service.hello",
+    vendor: true,
+    relative_install_path: "hw",
+    srcs: ["hello-lights.cpp"],
+    cflags: ["-Wall", "-Wextra", "-Werror"],
+    shared_libs: [
+        "android.hardware.light-V3-ndk",
+        "libbase",
+        "libbinder_ndk",
+        "liblog",
+    ],
+    init_rc: ["hello-lights.rc"],
+    vintf_fragments: ["hello-lights.xml"],
+}

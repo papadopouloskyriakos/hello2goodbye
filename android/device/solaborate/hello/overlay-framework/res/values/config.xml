@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<resources>
+    <!-- Notification access for the home app's CallLight, which blinks the LED ring while a call
+         rings (home/). Granted when the notification service has no stored approvals yet (first
+         boot); on an installed device: cmd notification allow_listener
+         org.hello2goodbye.home/org.hello2goodbye.home.CallLight -->
+    <string name="config_defaultListenerAccessPackages" translatable="false">org.hello2goodbye.home</string>
+</resources>

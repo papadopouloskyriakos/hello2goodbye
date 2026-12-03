@@ -15,7 +15,8 @@
  *     reads about -1 g, hanging upside down under it about +1 g; then vendor.hello.camera.inverted
  *     is 1 and the HAL turns the picture by 180 degrees. persist.vendor.hello.camera.mount
  *     (auto, upright, inverted) can override the accelerometer;
- *  4. lights the LED ring around the lens while the camera streams.
+ *  4. sets vendor.hello.camera.streaming while the camera streams; the light HAL then lights the LED
+ *     ring around the lens.
  *
  * It only touches the statistics and parameter nodes and the sensor controls, so it runs alongside
  * whatever opens the main path. Without a running stream it just waits.
@@ -44,7 +45,6 @@
 #include <time.h>
 #include <unistd.h>
 
-#include <linux/i2c-dev.h>
 #include <linux/media.h>
 #include <linux/rkisp1-config.h>
 #include <linux/v4l2-subdev.h>
@@ -1245,133 +1245,21 @@ static void set_prop(const char *name, const char *v)
 }
 
 /*
- * LED ring: SN3731 (the IS31FL3731's register map) on I2C1 at 0x74, powered through GPIO7_B1
- * (device tree). The ring has 24 RGB LEDs on 72 of the chip's 144 channels. LED_CHANNELS lists
- * the PWM register of each LED's red, green and blue channel, in ring order; it is the table the
- * stock kernel's driver (led_sn3731, /dev/leds_3731) used to place the stock app's RGB bytes
- * (decoded 2026-12-03 from the stock kernel image). Frame 0 holds the colour; lighting and
- * darkening the ring is then only the shutdown register.
- *
- * LED_WHITE: neutral white as seen by eye on this unit (with equal levels the ring looks green,
- * at 255/150/210 orange-pink). The current per LED is fixed on the board and the chip lights its
- * nine rows in turn, so this is close to the brightest the ring gets.
+ * Camera light: the LED ring belongs to the light HAL (lights/hello-lights.cpp), which lights it
+ * while vendor.hello.camera.streaming is 1. It stays 1 until CAMERA_LIGHT_OFF_MS after the ISP's
+ * last statistics buffer.
  */
-#define LED_I2C "/dev/i2c-1"
-#define LED_ADDR 0x74
-#define LED_OFF_MS 1500		/* dark this long after the last frame */
+#define CAMERA_LIGHT_PROP "vendor.hello.camera.streaming"
+#define CAMERA_LIGHT_OFF_MS 1500
 
-static const uint8_t LED_CHANNELS[24][3] = {
-	{ 0x26, 0x36, 0x46 }, { 0x27, 0x37, 0x47 }, { 0x28, 0x38, 0x48 }, { 0x29, 0x39, 0x49 },
-	{ 0x2a, 0x3a, 0x4a }, { 0x2b, 0x3b, 0x4b }, { 0xa4, 0x94, 0x84 }, { 0xa5, 0x95, 0x85 },
-	{ 0xa6, 0x96, 0x86 }, { 0xa7, 0x97, 0x87 }, { 0xa8, 0x98, 0x88 }, { 0xa9, 0x99, 0x89 },
-	{ 0x2e, 0x3e, 0x4e }, { 0x2f, 0x3f, 0x4f }, { 0x30, 0x40, 0x50 }, { 0x31, 0x41, 0x51 },
-	{ 0x32, 0x42, 0x52 }, { 0x33, 0x43, 0x53 }, { 0xac, 0x9c, 0x8c }, { 0xad, 0x9d, 0x8d },
-	{ 0xae, 0x9e, 0x8e }, { 0xaf, 0x9f, 0x8f }, { 0xb0, 0xa0, 0x90 }, { 0xb1, 0xa1, 0x91 },
-};
-static const uint8_t LED_WHITE[3] = { 230, 200, 255 };
-
-/*
- * Frames (the chip's pages 0-7 hold frames 1-8): frame 1 is the camera light, frames 3 and 4
- * (white, dark) are the boot pulse. Modes, from the IS31FL3731 datasheet (Lumissil, Rev. G,
- * function registers 00h-0Ah):
- *   camera: picture mode (00h = 0) showing frame 1 (01h = 0), no breathing (09h = 0).
- *   boot:   auto frame play (00h MODE 01) from frame 3 (FS 010) over 2 frames (02h FNS 010),
- *           endless (CNS 000), with breathing at each frame change (09h B_EN): the ring fades
- *           in over 26 ms x 2^4 = 416 ms (08h FIT 4), stays for 11 ms x 45 = 495 ms (03h), fades
- *           out over 416 ms (FOT 4) and stays dark as long. The chip runs this by itself.
- *   dark:   software shutdown (0Ah = 0).
- */
-enum { LED_DARK, LED_CAMERA, LED_BOOT };
-
-static int led_fd = -1, led_mode = -1;
-
-static int led_write(const uint8_t *buf, size_t n)
+static void camera_light(int on)
 {
-	return write(led_fd, buf, n) == (ssize_t)n ? 0 : -1;
-}
+	static int shown = -1;
 
-static int led_reg(uint8_t reg, uint8_t val)
-{
-	uint8_t b[2] = { reg, val };
-
-	return led_write(b, 2);
-}
-
-/* one frame: every LED enabled, no blinking, the ring in one colour (NULL: dark) */
-static int led_frame(uint8_t page, const uint8_t *rgb)
-{
-	uint8_t buf[1 + 144];
-	int i, c;
-
-	if (led_reg(0xfd, page))
-		return -1;
-	/* register address increments with each byte: LED enable, blink, PWM */
-	buf[0] = 0x00;
-	memset(buf + 1, 0xff, 18);
-	if (led_write(buf, 19))
-		return -1;
-	buf[0] = 0x12;
-	memset(buf + 1, 0x00, 18);
-	if (led_write(buf, 19))
-		return -1;
-	buf[0] = 0x24;
-	memset(buf + 1, 0, 144);
-	for (i = 0; rgb && i < 24; i++)
-		for (c = 0; c < 3; c++)
-			buf[1 + LED_CHANNELS[i][c] - 0x24] = rgb[c];
-	return led_write(buf, 145);
-}
-
-/* the function page stays selected after led_init */
-static void led_set(int mode)
-{
-	int r;
-
-	if (led_fd < 0 || mode == led_mode)
+	if (on == shown)
 		return;
-	r = led_reg(0x0a, 0);
-	if (mode == LED_CAMERA)
-		r |= led_reg(0x09, 0x00) | led_reg(0x05, 0x00) | led_reg(0x00, 0x00) |
-		     led_reg(0x01, 0x00) | led_reg(0x0a, 1);
-	else if (mode == LED_BOOT)
-		r |= led_reg(0x02, 0x02) | led_reg(0x03, 45) | led_reg(0x08, 0x44) |
-		     led_reg(0x09, 0x10) | led_reg(0x05, 0x00) | led_reg(0x00, 0x0a) | led_reg(0x0a, 1);
-	if (!r)
-		led_mode = mode;
-}
-
-static int boot_completed(void)
-{
-	static int done;
-	char v[16];
-
-	if (!done) {
-		get_prop("sys.boot_completed", v, sizeof(v));
-		done = !strcmp(v, "1");
-	}
-	return done;
-}
-
-static void led_init(void)
-{
-	led_fd = open(LED_I2C, O_RDWR | O_CLOEXEC);
-	if (led_fd < 0 || ioctl(led_fd, I2C_SLAVE, LED_ADDR) < 0)
-		goto fail;
-	/* function page: software shutdown while the frames are written, no audio modulation */
-	if (led_reg(0xfd, 0x0b) || led_reg(0x0a, 0) || led_reg(0x06, 0))
-		goto fail;
-	if (led_frame(0, LED_WHITE) || led_frame(2, LED_WHITE) || led_frame(3, NULL) ||
-	    led_reg(0xfd, 0x0b))
-		goto fail;
-	led_set(boot_completed() ? LED_DARK : LED_BOOT);
-	logmsg("LED ring ready (%s; lit while the camera streams)",
-	       led_mode == LED_BOOT ? "pulsing until the boot completes" : "dark");
-	return;
-fail:
-	logmsg("no LED ring at " LED_I2C " 0x%02x: %s", LED_ADDR, strerror(errno));
-	if (led_fd >= 0)
-		close(led_fd);
-	led_fd = -1;
+	set_prop(CAMERA_LIGHT_PROP, on ? "1" : "0");
+	shown = on;
 }
 
 /* called every 0.5 s or so; publishes vendor.hello.camera.inverted when the mounting changes */
@@ -1411,7 +1299,7 @@ int main(int argc, char **argv)
 	const struct entity *stats, *params, *sen;
 	struct state s = { .r_gain = 1.8, .b_gain = 1.6, .exposure = 1000, .again = 4 * GAIN_UNIT };
 	int once = 0, mfd, sfd, pfd, cfd, next_param = 0, last_log = 0, last_mount = 0;
-	int last_frame = -LED_OFF_MS;
+	int last_frame = -CAMERA_LIGHT_OFF_MS;
 	uint32_t w = 1920, h = 1080;
 	const char *tuning_file = TUNING_FILE;
 
@@ -1440,9 +1328,9 @@ int main(int argc, char **argv)
 		}
 	}
 
-	/* first, so the ring pulses while Android boots */
+	/* the light may still be on from a previous run of this daemon */
 	if (!once)
-		led_init();
+		camera_light(0);
 
 	/* the ISP driver may still be probing at boot */
 	for (int i = 0; (mfd = open_media()) < 0; i++) {
@@ -1508,8 +1396,7 @@ int main(int argc, char **argv)
 			update_mount();
 			last_mount = now_ms();
 		}
-		led_set(now_ms() - last_frame < LED_OFF_MS ? LED_CAMERA :
-			boot_completed() ? LED_DARK : LED_BOOT);
+		camera_light(now_ms() - last_frame < CAMERA_LIGHT_OFF_MS);
 		if (poll(&pf, 1, 1000) <= 0)
 			continue;
 		idx = dqbuf(sfd, V4L2_BUF_TYPE_META_CAPTURE);

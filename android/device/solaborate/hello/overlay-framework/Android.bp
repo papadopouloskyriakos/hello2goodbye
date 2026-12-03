@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Framework defaults for a fresh install. Settings already stored on a device are not changed.
+runtime_resource_overlay {
+    name: "Hello2goodbyeFrameworkDefaults",
+    resource_dirs: ["res"],
+    manifest: "AndroidManifest.xml",
+    sdk_version: "current",
+    product_specific: true,
+}

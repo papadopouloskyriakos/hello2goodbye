@@ -43,7 +43,7 @@ PRODUCT_PACKAGES += \
     android.hardware.health-service.example \
     android.hardware.power-service.example \
     android.hardware.memtrack-service.example \
-    android.hardware.lights-service.example \
+    android.hardware.lights-service.hello \
     android.hardware.security.keymint-service.nonsecure \
     com.android.hardware.gatekeeper.nonsecure \
     com.android.hardware.audio \
@@ -66,6 +66,8 @@ PRODUCT_COPY_FILES += \
 # Fresh-install settings for a TV-top device (overlay-settings/): the screen stays on for 30
 # minutes without input instead of one.
 PRODUCT_PACKAGES += Hello2goodbyeSettingsDefaults
+# Notification access for the home app's incoming-call light (overlay-framework/)
+PRODUCT_PACKAGES += Hello2goodbyeFrameworkDefaults
 
 # Camera: pipeline setup and 3A (hello-camerad), presented to apps through AOSP's external camera
 # service, patched for the ISP's multi-planar NV12 output (android/aosp-patches)

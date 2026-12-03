@@ -12,7 +12,7 @@ results per component). Working after boot, with no manual steps:
   (patched for the ISP, [../android/aosp-patches/](../android/aosp-patches/)); exposure and white
   balance by our small daemon `hello-camerad`. 640x480, 1280x720 and 1920x1080; the Camera app
   records 720p video with sound. Hung upside down, the HELLO turns the picture by 180 degrees
-  (accelerometer). The LED ring around the lens pulses while Android starts and lights while an app uses the camera.
+  (accelerometer). The LED ring around the lens pulses while Android starts, lights while an app uses the camera and blinks while a call rings.
 - Microphone and HDMI audio through AOSP's default audio HAL, at the same time. Two kernel patches
   were needed for the codec (0005: its clock comes from the I2S bit clock, 0006: no click at the
   start of a recording).
@@ -73,7 +73,7 @@ the camera and H.264 encoder patches of the second (with this project's patches 
 | H.264 decoding | works: Codec2 decoder from the Firefly port on the `hantro-vpu` driver | done: 1080p at 44 frames per second ([logs/2026-12-03-video-decode.md](logs/2026-12-03-video-decode.md)); apps decoding to the screen need an SELinux rule for the codec service, added ([logs/2026-12-03-webrtc-loopback.md](logs/2026-12-03-webrtc-loopback.md)) |
 | IR remote, case buttons | `gpio-ir-recv` with the stock key table as kernel map `rc-hello` (patch 0007); both case buttons in `gpio-keys` | the power button puts Android in standby (display and HDMI off, system running); pressing the buttons by hand remains |
 | Accelerometer (MMA8452) | `mma8452` IIO driver | done for the camera: `hello-camerad` reads it and the camera HAL turns the picture when the HELLO hangs upside down (AOSP patch 0003) |
-| LED ring (SN3731, 24 RGB LEDs) | no mainline driver; power on GPIO7_B1 | done as a camera-in-use light in white and a white pulse while Android starts: `hello-camerad` drives it over I2C |
+| LED ring (SN3731, 24 RGB LEDs) | no mainline driver; power on GPIO7_B1 | done: a light HAL (`lights/`) drives it over I2C: camera-in-use light in white, a white pulse while Android starts, and colours and effects for apps through `LightsManager`; the home app blinks it while a call rings |
 | Bootloader | the stock one cannot start a mainline kernel with its device tree | done: mainline U-Boot installed on the eMMC |
 | SELinux | Android 17 labels shared memory with the `memfd_file` class, a Linux 6.19 feature | done: patch 0008 and the device policy; enforcing from boot |
 

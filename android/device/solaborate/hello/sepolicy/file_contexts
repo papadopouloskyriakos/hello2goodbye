@@ -25,8 +25,9 @@
 # The default Bluetooth HAL switches the adapter with rfkill.
 /dev/rfkill                      u:object_r:bt_device:s0
 
-# I2C1: the SN3731 LED ring driver (hello-camerad)
+# I2C1: the SN3731 LED ring driver (light HAL, hello_lights.te)
 /dev/i2c-1                u:object_r:hello_led_device:s0
+/vendor/bin/hw/android\.hardware\.lights-service\.hello    u:object_r:hal_light_default_exec:s0
 
 # zram swap (fstab.hello): mkswap and swapon need swap_block_device, AOSP labels zram ram_device
 /dev/block/zram0          u:object_r:swap_block_device:s0

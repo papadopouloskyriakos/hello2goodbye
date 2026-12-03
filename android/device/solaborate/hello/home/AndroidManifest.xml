@@ -8,6 +8,8 @@
     <!-- the light/dark button switches the system theme, so that the apps follow it
          (privileged; allowed in privapp-permissions-hello2goodbye-home.xml) -->
     <uses-permission android:name="android.permission.MODIFY_DAY_NIGHT_MODE" />
+    <!-- the LED ring blinks while a call rings (CallLight; privileged, allowed in the same file) -->
+    <uses-permission android:name="android.permission.CONTROL_DEVICE_LIGHTS" />
 
     <queries>
         <!-- lists the apps that have a launcher entry -->
@@ -47,5 +49,17 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!-- reads incoming-call notifications and blinks the LED ring; notification access is
+             granted by default through config_defaultListenerAccessPackages (overlay-framework) -->
+        <service
+            android:name=".CallLight"
+            android:exported="true"
+            android:label="@string/call_light"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

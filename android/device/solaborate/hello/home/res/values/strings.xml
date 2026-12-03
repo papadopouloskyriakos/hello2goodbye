@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Home</string>
+    <string name="call_light">Light ring on incoming calls</string>
     <string name="cannot_open">Cannot open %1$s</string>
     <string name="all_apps">All apps</string>
     <string name="settings">Settings</string>
