@@ -7,7 +7,11 @@
  *
  *  1. configures the media pipeline once: sensor -> ISP -> main path resizer at the sensor size;
  *  2. runs automatic exposure and white balance from the ISP's statistics node: exposure time and
- *     analogue gain on the sensor, colour gains and black level in the ISP (through the params node).
+ *     analogue gain on the sensor, colour gains and black level in the ISP (through the params node);
+ *  3. tells the camera HAL how the HELLO is mounted. Standing on a TV the accelerometer's Z axis
+ *     reads about -1 g, hanging upside down under it about +1 g; then vendor.hello.camera.inverted
+ *     is 1 and the HAL turns the picture by 180 degrees. persist.vendor.hello.camera.mount
+ *     (auto, upright, inverted) can override the accelerometer.
  *
  * It only touches the statistics and parameter nodes and the sensor controls, so it runs alongside
  * whatever opens the main path. Without a running stream it just waits.
@@ -39,6 +43,7 @@
 
 #ifdef __ANDROID__
 #include <android/log.h>
+#include <sys/system_properties.h>
 #define LOG_TAG "hello-camerad"
 #endif
 
@@ -499,12 +504,106 @@ static int now_ms(void)
 	return (int)(t.tv_sec * 1000 + t.tv_nsec / 1000000);
 }
 
+/* MMA8452 accelerometer on I2C4, address 0x1d (device tree) */
+#define ACCEL_DIR "/sys/devices/platform/ff160000.i2c/i2c-4/4-001d"
+#define MOUNT_LIMIT_G 0.5	/* |Z| needed before the mounting counts as known */
+#define MOUNT_SAMPLES 3		/* consecutive readings, 0.5 s apart */
+
+static char accel_z_path[320];
+static double accel_scale;
+
+static int read_number(const char *path, double *v)
+{
+	FILE *f = fopen(path, "re");
+	int ok;
+
+	if (!f)
+		return -1;
+	ok = fscanf(f, "%lf", v) == 1;
+	fclose(f);
+	return ok ? 0 : -1;
+}
+
+static int find_accel(void)
+{
+	DIR *d = opendir(ACCEL_DIR);
+	struct dirent *e;
+	char path[320];
+	int ret = -1;
+
+	if (!d)
+		return -1;
+	while ((e = readdir(d))) {
+		if (strncmp(e->d_name, "iio:device", 10))
+			continue;
+		snprintf(accel_z_path, sizeof(accel_z_path), ACCEL_DIR "/%s/in_accel_z_raw", e->d_name);
+		snprintf(path, sizeof(path), ACCEL_DIR "/%s/in_accel_scale", e->d_name);
+		ret = read_number(path, &accel_scale);
+		break;
+	}
+	closedir(d);
+	if (ret)
+		accel_z_path[0] = 0;
+	return ret;
+}
+
+static void get_prop(const char *name, char *v, size_t len)
+{
+	v[0] = 0;
+#ifdef __ANDROID__
+	{
+		char buf[PROP_VALUE_MAX] = "";
+
+		__system_property_get(name, buf);
+		snprintf(v, len, "%s", buf);
+	}
+#endif
+}
+
+static void set_prop(const char *name, const char *v)
+{
+#ifdef __ANDROID__
+	__system_property_set(name, v);
+#endif
+}
+
+/* called every 0.5 s or so; publishes vendor.hello.camera.inverted when the mounting changes */
+static void update_mount(void)
+{
+	static int inverted = -1, n_up, n_inv;
+	char mode[32];
+	int want = inverted;
+	double raw, g;
+
+	get_prop("persist.vendor.hello.camera.mount", mode, sizeof(mode));
+	if (!strcmp(mode, "upright")) {
+		want = 0;
+	} else if (!strcmp(mode, "inverted")) {
+		want = 1;
+	} else if (accel_z_path[0] && !read_number(accel_z_path, &raw)) {
+		g = raw * accel_scale / 9.80665;
+		n_inv = g > MOUNT_LIMIT_G ? n_inv + 1 : 0;
+		n_up = g < -MOUNT_LIMIT_G ? n_up + 1 : 0;
+		if (n_inv >= MOUNT_SAMPLES)
+			want = 1;
+		else if (n_up >= MOUNT_SAMPLES)
+			want = 0;
+	}
+	if (want < 0 || want == inverted)
+		return;
+	inverted = want;
+	set_prop("vendor.hello.camera.inverted", inverted ? "1" : "0");
+	logmsg("camera mounted %s (%s)", inverted ? "upside down: picture turned by 180 degrees" :
+		"upright", mode[0] && strcmp(mode, "auto") ? "persist.vendor.hello.camera.mount" :
+		"accelerometer");
+}
+
 int main(int argc, char **argv)
 {
 	struct mbuf sb[NB_STATS], pb[NB_PARAMS];
 	const struct entity *stats, *params, *sen;
 	struct state s = { .r_gain = 1.8, .b_gain = 1.6, .exposure = 1000, .again = 4 * GAIN_UNIT };
-	int once = 0, mfd, sfd, pfd, cfd, next_param = 0, last_log = 0;
+	int once = 0, mfd, sfd, pfd, cfd, next_param = 0, last_log = 0, last_mount = 0;
 	uint32_t w = 1920, h = 1080;
 
 	for (int i = 1; i < argc; i++) {
@@ -561,12 +660,18 @@ int main(int argc, char **argv)
 	set_ctrl(cfd, V4L2_CID_ANALOGUE_GAIN, (int32_t)s.again);
 	logmsg("running: %ux%u, exposure %d-%d lines, gain %d-%d", w, h, s.exp_min, s.exp_max,
 	       s.gain_min, s.gain_max);
+	if (find_accel())
+		logmsg("no accelerometer at " ACCEL_DIR "; mounting only from persist.vendor.hello.camera.mount");
 
 	for (;;) {
 		struct pollfd pf = { .fd = sfd, .events = POLLIN };
 		const struct rkisp1_stat_buffer *st;
 		int idx, ae_changed;
 
+		if (now_ms() - last_mount >= 500) {
+			update_mount();
+			last_mount = now_ms();
+		}
 		if (poll(&pf, 1, 1000) <= 0)
 			continue;
 		idx = dqbuf(sfd, V4L2_BUF_TYPE_META_CAPTURE);

@@ -21,3 +21,8 @@ vendor.minigbm.                         u:object_r:vendor_hello_graphics_debug_p
 # the computer that started the boot.
 ro.boot.hello.trial                     u:object_r:vendor_hello_trial_prop:s0 exact bool
 vendor.hello.trial_ok                   u:object_r:vendor_hello_trial_prop:s0 exact bool
+
+# Camera mounting: published by hello-camerad, read by the camera HAL; the persist property
+# overrides the accelerometer.
+vendor.hello.camera.inverted            u:object_r:vendor_hello_camera_prop:s0 exact bool
+persist.vendor.hello.camera.mount       u:object_r:vendor_hello_camera_prop:s0 exact enum auto upright inverted

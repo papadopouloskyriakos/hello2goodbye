@@ -19,7 +19,7 @@ a reboot, not a power cycle. Details and command output in `docs/logs/2026-12-03
 | Bluetooth | **Pass (scan)** | Adapter on at boot (BCM4356A2 patch file loaded); discovery from the pairing screen found nearby devices. No pairing done |
 | USB device (adb) | **Pass** | adb over the OTG port in every test |
 | USB host | **Pass** | Non-OTG port (DWC2 host controller, bus 1): a wireless keyboard and mouse receiver enumerates at 12 Mbit/s and Android lists it as keyboard, mouse, media-key and system-control inputs. Typing not checked |
-| Accelerometer | **Not tested** | No Android sensor HAL for it yet |
+| Accelerometer | **Partial** | MMA8452 reads -1 g on Z standing. `hello-camerad` turns the camera picture by 180 degrees when it reads +1 g; verified with the override property (sensor hot pixels moved to the 180-degree positions, 32 of 40), not yet by turning the HELLO over ([logs/2026-12-03-camera-mount.md](logs/2026-12-03-camera-mount.md)). No Android sensor HAL: apps see no accelerometer, so nothing rotates the TV picture |
 | IR remote | **Partial** | Receiver on GPIO7_A0 decodes NEC with the HELLO remote's stock key table (kernel map `rc-hello`, patch 0007); Android loads the key layout. No button pressed yet. The power button is left unmapped until standby and wake-up have been tested |
 | LED ring | **Not tested** | |
 | Zoom Workplace 7.2.5 | **Partial** | Installs as a 32-bit app (`armeabi-v7a`) and opens in its tablet layout, landscape; no call made yet |

@@ -8,6 +8,11 @@ allow hello_camerad video_device:chr_file rw_file_perms;
 allow hello_camerad firefly_media_device:chr_file rw_file_perms;
 allow hello_camerad sysfs:file r_file_perms;
 allow hello_camerad sysfs:dir r_dir_perms;
+# How the HELLO is mounted (camera/hello-camerad.c): hello-camerad reads the accelerometer and
+# publishes the result, the camera HAL turns the picture when it is upside down.
+vendor_internal_prop(vendor_hello_camera_prop)
+set_prop(hello_camerad, vendor_hello_camera_prop)
+get_prop(hal_camera_default, vendor_hello_camera_prop)
 
 type hello_bootwatch, domain;
 type hello_bootwatch_exec, exec_type, vendor_file_type, file_type;

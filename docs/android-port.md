@@ -11,7 +11,8 @@ results per component). Working after boot, with no manual steps:
 - Camera: the IMX317 through the RK3288 ISP, presented to apps by AOSP's external camera service
   (patched for the ISP, [../android/aosp-patches/](../android/aosp-patches/)); exposure and white
   balance by our small daemon `hello-camerad`. 640x480, 1280x720 and 1920x1080; the Camera app
-  records 720p video with sound.
+  records 720p video with sound. Hung upside down, the HELLO turns the picture by 180 degrees
+  (accelerometer).
 - Microphone and HDMI audio through AOSP's default audio HAL, at the same time. Two kernel patches
   were needed for the codec (0005: its clock comes from the I2S bit clock, 0006: no click at the
   start of a recording).
@@ -23,8 +24,9 @@ results per component). Working after boot, with no manual steps:
   ([logs/2026-12-03-selinux.md](logs/2026-12-03-selinux.md)).
 
 Not done yet: a call in any meeting app; Wi-Fi association and Bluetooth pairing; HDMI audio heard
-on a TV; the accelerometer and LED ring; a button press on the IR remote (its key table is in
-place); hardware H.264 encoding (calls encode in software).
+on a TV; the LED ring; a button press on the IR remote (its key table is in
+place); turning the HELLO over by hand to test the picture turn; hardware H.264 encoding (calls
+encode in software).
 
 The board turns out to be a close relative of the Firefly-RK3288 reference design: the same
 ACT8846 and SYR827/SYR828 power chips and the same Ethernet wiring. The device tree
@@ -63,7 +65,8 @@ Neither has been tested by this project yet.
 | H.264 encoding for calls | out-of-tree patches | integrate and expose to Android |
 | H.264 decoding | available | as in the Firefly port |
 | IR remote | `gpio-ir-recv` with the stock key table as kernel map `rc-hello` (patch 0007) | button test; power button and standby |
-| LED ring, accelerometer | drivers exist for the chip families | low priority |
+| Accelerometer (MMA8452) | `mma8452` IIO driver | done for the camera: `hello-camerad` reads it and the camera HAL turns the picture when the HELLO hangs upside down (AOSP patch 0003) |
+| LED ring (SN3731) | no mainline driver | low priority |
 | Bootloader | the stock one cannot start a mainline kernel with its device tree | done: mainline U-Boot installed on the eMMC |
 | SELinux | Android 17 labels shared memory with the `memfd_file` class, a Linux 6.19 feature | done: patch 0008 and the device policy; enforcing from boot |
 
