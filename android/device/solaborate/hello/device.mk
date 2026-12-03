@@ -102,7 +102,10 @@ PRODUCT_COPY_FILES += \
     $(FIREFLY_DEVICE_PATH)/media/media_codecs_firefly.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_firefly.xml
 
 $(call inherit-product, $(SRC_TARGET_DIR)/product/updatable_apex.mk)
-$(call inherit-product, frameworks/native/build/tablet-7in-hdpi-1024-dalvik-heap.mk)
+# App heap sizes for 2 GB of RAM. The Firefly port's 1 GB profile gives apps 80 MB, below the 96 MB
+# that CTS (ActivityManagerMemoryClassTest) requires for an extra-large screen at 240 dpi, which is
+# what the HELLO reports on a 1920x1080 TV (1280x720 dp).
+$(call inherit-product, frameworks/native/build/tablet-10in-xhdpi-2048-dalvik-heap.mk)
 $(call inherit-product, $(FIREFLY_DEVICE_PATH)/graphics/graphics.mk)
 
 # Boot animation: the hello2goodbye wordmark (bootanimation/make-bootanimation.py)
