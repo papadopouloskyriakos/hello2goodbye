@@ -106,6 +106,11 @@ Verified 2026-12-03 (used for every change since the install).
    an older one, as root: `adb shell "devmem 0xff730094 4 0xef08a53c; reboot hello-maskrom"`).
 2. `rkdeveloptool db bootloader/out-emmc-reader/hello-ram-uboot-loader.bin`: the eMMC appears as
    a USB disk.
+
+   Steps 1 and 2 in one: `scripts/ram-boot-uboot.sh bootloader/out-emmc-reader/hello-ram-uboot-loader.bin`
+   with the HELLO running Android 17 on USB adb (or already in mask ROM). It prints the disk's
+   name. Verified 2026-12-03 with the reader built without the network console and the HELLO on
+   Wi-Fi only: disk after 25 s, and after the eject Android was up again 60 s later.
 3. `sudo android/update-emmc-partitions.sh /dev/sdX system=<image> vendor=<image> boot/boot/zImage=<file> ...`
    writes only the named partitions or boot files, and reads each back. userdata is kept.
 4. Eject the disk; the HELLO boots the updated system.
