@@ -130,3 +130,21 @@ permission file and the build date in `build.prop`, compared file by file), key 
 
 Not yet done: the real remote and an air mouse, and how the apps' own screens look in the light
 theme on the TV.
+
+## No battery icon
+
+The status bar showed an empty battery with a question mark on every screen: the HELLO has no
+battery, and Android reports that as an unknown battery state. Android 17 draws the status bar
+battery with a new component (`UnifiedBattery`, used when the `NewStatusBarIcons` flag is on),
+which has no way to be hidden: the icon blocklist setting that hid the old battery view does not
+reach it. Patch `android/aosp-patches/frameworks-base-0001-systemui-no-battery-icon-without-battery.patch`
+makes it draw nothing in exactly that state (`BatteryManager` reports no battery present). A
+device with a battery is not affected.
+
+Installed (system_ext image: only `SystemUI.apk` and the build date differ): the status bar shows
+the Ethernet and Wi-Fi icons and no battery, in both skins; no SystemUI crash, SELinux enforcing.
+
+The same cycle tried to keep a longer main log (`ro.logd.size.main`). Android 17's logd ignores
+log size properties except on automotive and desktop builds
+(`system/logging/logd/LogSize.cpp`), so the buffer stayed at 256 KiB; the property was removed
+again. `logcat -G` still changes the size until the next reboot.

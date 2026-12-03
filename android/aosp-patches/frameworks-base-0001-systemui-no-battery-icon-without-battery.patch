@@ -1,0 +1,16 @@
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/ui/composable/UnifiedBattery.kt b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/ui/composable/UnifiedBattery.kt
+index f1a61333a..33cd944cd 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/ui/composable/UnifiedBattery.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/ui/composable/UnifiedBattery.kt
+@@ -167,6 +167,11 @@ fun UnifiedBattery(
+     isDarkProvider: () -> IsAreaDark,
+     modifier: Modifier,
+ ) {
++    // HELLO: a device without a battery (BatteryManager reports none present, which this pipeline
++    // calls the unknown state, shown as an empty battery with a question mark) has no battery
++    // icon at all.
++    if (viewModel.attribution == BatteryGlyph.Question) return
++
+     var bounds by remember { mutableStateOf(Rect()) }
+ 
+     val colorProvider = {

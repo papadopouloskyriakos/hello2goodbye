@@ -18,6 +18,14 @@ r_dir_file({ appdomain -isolated_app_all }, sysfs_gpu)
 # apps, which run with their own MLS categories, cannot write memfds they are given.
 policycap memfd_class;
 
+# Hardware video codecs (the Firefly port's Codec2 service runs as mediacodec). An app's
+# MediaCodec hands the service message queues in shared memory (memfd) that the app created, so
+# they carry the app's label. AOSP grants the same to its software codec service
+# (system/sepolicy private/mediaswcodec.te); a vendor codec service needs it from the device.
+# Without it the H.264 hardware decoder failed on the first frame for apps decoding to the
+# screen (Chrome's WebRTC: "Failed to queue input buffer", then no picture).
+allow mediacodec appdomain:memfd_file { getattr map read write };
+
 # Graphics composer (drm_hwcomposer): display hotplug uevents, and buffers from the allocator.
 allow hal_graphics_composer_default self:netlink_kobject_uevent_socket create_socket_perms_no_ioctl;
 hal_client_domain(hal_graphics_composer_default, hal_graphics_allocator)

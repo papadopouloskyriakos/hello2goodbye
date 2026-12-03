@@ -103,6 +103,10 @@ PRODUCT_PRODUCT_PROPERTIES += \
 # denied).
 PRODUCT_PRODUCT_PROPERTIES += sys.use_memfd=true
 
+# Log buffer sizes cannot be raised from the build: Android 17's logd ignores ro.logd.size* and
+# persist.logd.size* except on automotive and desktop builds (system/logging/logd/LogSize.cpp,
+# b/196856709) and keeps 256 KiB per buffer. For a longer log, run `logcat -G 4M` (until reboot).
+
 # Codec2 service with FFmpeg and the RK3288 hardware decoder (from the Firefly port)
 PRODUCT_PACKAGES += \
     android.hardware.media.c2-service-firefly \

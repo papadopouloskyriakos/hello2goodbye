@@ -44,8 +44,9 @@ the USB-A to USB-A cable and your stock backup (for the Wi-Fi and Bluetooth firm
    clone the port into `~/hello-build/android-firefly-rk3288` (see the port's BUILD.md).
 2. Apply the patches in `android/aosp-patches/` with `git apply`, in order of their numbers:
    `hardware-interfaces-*.patch` in `~/hello-build/aosp/hardware/interfaces`,
-   `connectivity-*.patch` in `~/hello-build/aosp/packages/modules/Connectivity` and
-   `wpa_supplicant-*.patch` in `~/hello-build/aosp/external/wpa_supplicant_8`.
+   `connectivity-*.patch` in `~/hello-build/aosp/packages/modules/Connectivity`,
+   `wpa_supplicant-*.patch` in `~/hello-build/aosp/external/wpa_supplicant_8` and
+   `frameworks-base-*.patch` in `~/hello-build/aosp/frameworks/base`.
 3. Build the kernel: `kernel/build-test-kernel.sh --android`.
 4. Copy the device files from your backup:
    `android/extract-files.sh <backup>/system.img ~/hello-build/aosp`

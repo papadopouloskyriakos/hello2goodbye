@@ -93,3 +93,22 @@ Result after installing the new vendor image:
   took 66619ms`). That happens once: the next boot took 53 s, with 2.4 s for that step.
 - `MemAvailable` 20 s after boot: 1,108 MB (1,126 MB before).
 - Camera checklist (two recordings with start and stop) passed, SELinux enforcing.
+
+## Load after a power cycle (cold boot)
+
+Every load test before this one followed a software reboot, after which some chips keep the
+state the previous run left them in. The owner unplugged the power for about 30 s and plugged it
+back in (2026-12-03, 15:54).
+
+- The reset status register (`CRU_GLB_RST_ST`, 0xff7601f8) read 0: a power-on reset, neither a
+  software nor a watchdog reset. The persistent RAM log (pstore) was empty, so the run before had
+  not ended in a kernel crash.
+- Regulator registers read back over I2C as root (`i2cget -f -y 0 ...`):
+  ACT8846 REG2 VSET0/VSET1 0x39/0x39 (3.3 V), REG3 0x14/0x14 (1.1 V), REG4 0x28/0x31 (2.0/2.5 V;
+  the board drives VSEL high, so VSET1 applies: 2.5 V as on stock); CPU regulator (SYR827 at
+  0x40) VSEL0 0xa7 = 1.2 V, enabled; GPU regulator (SYR828 at 0x41) VSEL0 0x93 = 0.95 V,
+  enabled; both VSEL1 (suspend) 0x97 = 1.0 V.
+- Load: four workers (`sha256sum /dev/zero`) for 300 s, logged every 10 s. The CPU ran at
+  1.608 GHz and 1.35 V while it warmed from 55 to 75 C (about 250 s), then the 75 C trip point
+  held it at 1.416-1.512 GHz and 1.2-1.35 V; the highest readings were 75.8 C (CPU) and 69.6 C
+  (GPU). Uptime ran through without a break and Android stayed up.
