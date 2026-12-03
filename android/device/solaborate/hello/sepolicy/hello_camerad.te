@@ -20,3 +20,7 @@ get_prop(hello_bootwatch, boot_status_prop)
 type hello_diag, domain;
 type hello_diag_exec, exec_type, vendor_file_type, file_type;
 init_daemon_domain(hello_diag)
+# Its "ps -A" every 30 s logged "search" denials on the /proc directories of other processes,
+# mostly kernel threads (584 of 886 hello_diag denials in the first two minutes after a boot,
+# 2026-12-03), pushing other messages out of the log buffer. They carry no information.
+dontaudit hello_diag domain:dir search;
