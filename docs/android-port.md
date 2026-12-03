@@ -19,8 +19,9 @@ results per component). Working after boot, with no manual steps:
 - Ethernet with a fixed MAC address, a serial number (both derived from the SoC's eFuse by
   U-Boot), Wi-Fi and Bluetooth up at boot.
 - Zoom installs as a 32-bit app and opens in its tablet layout.
-- A home screen made for the TV and the remote: every app as a large tile, moved through with the
-  D-pad ([logs/2026-12-03-home-screen.md](logs/2026-12-03-home-screen.md)).
+- A home screen for a meeting room, made for the TV and the remote: the installed video call apps
+  as large cards in alphabetical order, a light and a dark skin over the project banner, moved
+  through with the D-pad ([logs/2026-12-03-home-screen.md](logs/2026-12-03-home-screen.md)).
 - SELinux enforcing from boot. Android 17's policy expects the kernel to label shared memory
   (`memfd`) itself, which arrived in Linux 6.19; kernel patch 0008 brings that change to 6.18
   ([logs/2026-12-03-selinux.md](logs/2026-12-03-selinux.md)).
@@ -91,7 +92,7 @@ So the build is a large-screen (tablet) profile for a TV, not Android TV:
 1. Landscape only, no telephony.
 2. 1920x1080 at 240 dpi, which apps see as a 1280x720 dp tablet. A higher density would drop
    below the 600 dp tablet threshold and apps would use phone layouts.
-3. A simple large-tile launcher usable with arrow keys or a pointer.
+3. A simple home screen with large tiles, usable with arrow keys or a pointer.
 4. Pointer input expected: an air-mouse remote or a small keyboard with a touchpad. The
    original IR remote mapped to arrows, OK, Back and Home.
 5. The camera reported as a fixed landscape camera.

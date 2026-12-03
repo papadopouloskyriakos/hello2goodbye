@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Light skin. The dark skin is in values-night/; Android picks one from the system theme. -->
+<resources>
+    <color name="background">#FFF2F5F6</color>
+    <color name="surface">#E6FFFFFF</color>
+    <color name="surface_stroke">#1F0B2A33</color>
+    <color name="text">#FF0F1B22</color>
+    <color name="text_dim">#FF4A5A63</color>
+    <color name="focus">#FF0C9C84</color>
+    <color name="focus_fill">#1A0C9C84</color>
+    <color name="warning">#FFB85400</color>
+    <color name="scrim">#F5F2F5F6</color>
+    <!-- how much of the banner shows through the background colour -->
+    <item name="background_alpha" format="float" type="dimen">0.22</item>
+</resources>

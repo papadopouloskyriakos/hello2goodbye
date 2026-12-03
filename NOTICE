@@ -19,3 +19,7 @@ their SPDX headers.
 The build scripts download, but this repository does not contain: U-Boot,
 Linux, BusyBox, the Firefly-RK3288 Android port, and Rockchip's DDR
 initialiser and boot_merger tool from the rockchip-linux/rkbin repository.
+
+The home screen's apps, settings and dark-mode icons
+(android/device/solaborate/hello/home/res/drawable/ic_apps.xml, ic_settings.xml, ic_dark.xml)
+are Google's Material Icons, Copyright Google LLC, licensed under the Apache License, Version 2.0.

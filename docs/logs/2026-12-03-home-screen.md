@@ -87,3 +87,46 @@ before, no crashes. Not tested: an actual first boot with an empty data partitio
 data was kept, and the build allows only one user, so a new user could not be created to get a
 fresh settings database).
 
+
+## Meeting-room layout with light and dark skins
+
+The first version listed every app in one grid, so a video call needed the right tile among
+Calendar, Clock, Files and the rest. The home screen now puts the video call apps first:
+
+- the installed video call apps as large cards in the middle of the screen, in alphabetical order
+  by the name people know them by (Google Meet, Jitsi Meet, Microsoft Teams, Zoom; Webex, Slack and
+  RingCentral get a card too when installed); the first card has the focus, so OK on the remote
+  opens it; up to four cards are large, five or more are smaller, five per row;
+- a row of buttons below: the default web browser (for meetings that only have a web client), all
+  apps (the earlier grid, now over the home screen; Back closes it), Settings, and a light/dark
+  switch;
+- time and date at the top right, and "No network connection" there when Android has no
+  validated network;
+- the project banner (`docs/img/banner.png`) behind everything, cropped to 16:9 from the left so
+  the wordmark stays (`home/make-background.py`), drawn at 55 % opacity in the dark skin and 22 %
+  in the light skin; cards and buttons are semi-transparent surfaces over it.
+
+The light/dark switch changes the system theme (`UiModeManager.setNightMode`), so the call apps,
+Settings and the taskbar follow, not only the home screen. That call needs the privileged
+permission `MODIFY_DAY_NIGHT_MODE`; without it the system logs "Night mode locked" and changes
+nothing, without an exception. The product partition now carries
+`etc/permissions/privapp-permissions-hello2goodbye-home.xml`, which allows it for this app. If the
+permission is missing (for example an `adb install` over the system app, which does not gain
+privileged permissions the system copy lacks), the switch changes only the home screen's own theme.
+
+Tests, installed in the product image (the image differs from the installed one in this app, the
+permission file and the build date in `build.prop`, compared file by file), key events injected:
+
+- boot to `boot_completed` about 60 s after the write, SELinux enforcing, `pm path` in
+  `/product/priv-app`, `MODIFY_DAY_NIGHT_MODE: granted=true`, home role unchanged;
+- four cards (Google Meet, Jitsi Meet, Microsoft Teams, Zoom) and the buttons Chrome, All apps,
+  Settings and Light (dark skin active);
+- DOWN and three times RIGHT moved the frame to the switch; OK changed the system mode to light
+  (`cmd uimode night`: no; the taskbar turned light too); the focus stayed on the switch, which
+  then read Dark; pressed again, the system mode returned to dark;
+- All apps opened the grid with the first tile focused; Back closed it and focused All apps; Home
+  focused the first card;
+- no crashes; no SELinux denials from the home app.
+
+Not yet done: the real remote and an air mouse, and how the apps' own screens look in the light
+theme on the TV.
