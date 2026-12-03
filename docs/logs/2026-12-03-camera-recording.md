@@ -59,3 +59,7 @@ start twice within 8 ms. CameraService then waited for the HAL to finish its in-
 before adding the recording stream, timed out after 5 s (`waitUntilDrainedLocked: ... Connection
 timed out (-110)`, "Stream 0 is active") and put the camera device into an error state until
 the app was restarted. A HAL should drain within that time; not investigated yet.
+
+Correction, later the same day: the double start was not the cause. The HAL gave up on its first
+buffer request for the recording stream after 132 ms and then kept one set of buffers; see
+[2026-12-03-camera-buffer-requests.md](2026-12-03-camera-buffer-requests.md).

@@ -1,0 +1,140 @@
+diff --git a/camera/device/default/ExternalCameraDeviceSession.cpp b/camera/device/default/ExternalCameraDeviceSession.cpp
+index 5486190..32e621e 100644
+--- a/camera/device/default/ExternalCameraDeviceSession.cpp
++++ b/camera/device/default/ExternalCameraDeviceSession.cpp
+@@ -2016,7 +2016,9 @@ int ExternalCameraDeviceSession::BufferRequestThread::requestBufferStart(
+ 
+     {
+         std::lock_guard<std::mutex> lk(mLock);
+-        if (mRequestingBuffer) {
++        // HELLO: mBufferReqs is not empty while threadLoop() still works on an abandoned request;
++        // replacing it then would change the vector threadLoop() is writing to.
++        if (mRequestingBuffer || !mBufferReqs.empty()) {
+             ALOGE("%s: BufferRequestThread does not support more than one concurrent request!",
+                   __FUNCTION__);
+             return -1;
+@@ -2024,6 +2026,7 @@ int ExternalCameraDeviceSession::BufferRequestThread::requestBufferStart(
+ 
+         mBufferReqs = bufReqs;
+         mRequestingBuffer = true;
++        mRequestAbandoned = false;
+     }
+     mRequestCond.notify_one();
+     return 0;
+@@ -2037,22 +2040,32 @@ int ExternalCameraDeviceSession::BufferRequestThread::waitForBufferRequestDone(
+         return -1;
+     }
+ 
++    // HELLO: wait until threadLoop() has finished this request; it empties mBufferReqs on every
++    // path, after moving the buffers to mPendingReturnBufferReqs on success. Upstream gave up
++    // after kReqProcTimeoutMs (132 ms) while threadLoop() was still inside requestStreamBuffers().
++    // The first buffers of a new video encoder stream take longer than that. The buffers that
++    // arrived late were then handed to the next request, every later request took its
++    // predecessor's buffers, and one set always stayed with the HAL: stopping a recording timed
++    // out in cameraservice waiting for them (waitUntilDrained -110).
++    auto start = std::chrono::steady_clock::now();
++    bool done = mRequestDoneCond.wait_for(lk, std::chrono::milliseconds(kReqDoneTimeoutMs),
++                                          [this] { return mBufferReqs.empty(); });
++    auto waitedMs = std::chrono::duration_cast<std::chrono::milliseconds>(
++                            std::chrono::steady_clock::now() - start).count();
++    mRequestingBuffer = false;
++    if (!done) {
++        mRequestAbandoned = true;
++        ALOGE("%s: wait for buffer request finish timeout (%d ms)!", __FUNCTION__,
++              kReqDoneTimeoutMs);
++        return -1;
++    }
++    if (waitedMs > kReqProcTimeoutMs) {
++        ALOGI("%s: buffer request took %lld ms", __FUNCTION__, (long long)waitedMs);
++    }
+     if (mPendingReturnBufferReqs.empty()) {
+-        std::chrono::milliseconds timeout = std::chrono::milliseconds(kReqProcTimeoutMs);
+-        auto st = mRequestDoneCond.wait_for(lk, timeout);
+-        if (st == std::cv_status::timeout) {
+-            mRequestingBuffer = false;
+-            ALOGE("%s: wait for buffer request finish timeout!", __FUNCTION__);
+-            return -1;
+-        }
+-
+-        if (mPendingReturnBufferReqs.empty()) {
+-            mRequestingBuffer = false;
+-            ALOGE("%s: cameraservice did not return any buffers!", __FUNCTION__);
+-            return -1;
+-        }
++        ALOGE("%s: cameraservice did not return any buffers!", __FUNCTION__);
++        return -1;
+     }
+-    mRequestingBuffer = false;
+     *outBufReqs = std::move(mPendingReturnBufferReqs);
+     mPendingReturnBufferReqs.clear();
+     return 0;
+@@ -2192,6 +2205,17 @@ bool ExternalCameraDeviceSession::BufferRequestThread::threadLoop() {
+         return true;
+     }
+ 
++    if (mRequestAbandoned) {
++        // HELLO: nobody waits for these buffers any more.
++        mRequestAbandoned = false;
++        std::vector<HalStreamBuffer> bufs = std::move(mBufferReqs);
++        mBufferReqs.clear();
++        lk.unlock();
++        returnAbandonedBuffers(bufs);
++        mRequestDoneCond.notify_one();
++        return true;
++    }
++
+     mPendingReturnBufferReqs = std::move(mBufferReqs);
+     mBufferReqs.clear();
+ 
+@@ -2200,6 +2224,32 @@ bool ExternalCameraDeviceSession::BufferRequestThread::threadLoop() {
+     return true;
+ }
+ 
++// HELLO: give buffers that arrived after waitForBufferRequestDone() gave up back to cameraservice,
++// which marks them as errors and releases them.
++void ExternalCameraDeviceSession::BufferRequestThread::returnAbandonedBuffers(
++        std::vector<HalStreamBuffer>& bufs) {
++    std::vector<StreamBuffer> ret;
++    for (auto& b : bufs) {
++        if (b.bufferId == 0) {
++            continue;  // this stream got no buffer
++        }
++        if (b.acquireFence >= 0) {
++            sync_wait(b.acquireFence, /*timeout ms*/ 500);
++            ::close(b.acquireFence);
++            b.acquireFence = -1;
++        }
++        StreamBuffer sb;
++        sb.streamId = b.streamId;
++        sb.bufferId = static_cast<int64_t>(b.bufferId);
++        sb.status = BufferStatus::ERROR;
++        ret.push_back(std::move(sb));
++    }
++    ALOGW("%s: returning %zu buffers of an abandoned request", __FUNCTION__, ret.size());
++    if (!ret.empty()) {
++        mCallbacks->returnStreamBuffers(ret);
++    }
++}
++
+ // End ExternalCameraDeviceSession::BufferRequestThread functions
+ 
+ // Start ExternalCameraDeviceSession::OutputThread functions
+diff --git a/camera/device/default/ExternalCameraDeviceSession.h b/camera/device/default/ExternalCameraDeviceSession.h
+index a0b0588..70b2b83 100644
+--- a/camera/device/default/ExternalCameraDeviceSession.h
++++ b/camera/device/default/ExternalCameraDeviceSession.h
+@@ -155,6 +155,14 @@ class ExternalCameraDeviceSession : public BnCameraDeviceSession, public OutputT
+         // TODO: consider a separate timeout for new vs. steady state?
+         // TODO: or make sure framework is warming up the pipeline during configure new stream?
+         static const int kReqProcTimeoutMs = 132;
++        // HELLO: waitForBufferRequestDone() waits for threadLoop() to finish the request, up to
++        // this long. cameraservice bounds requestStreamBuffers() itself: a stream's buffer wait
++        // is at least 3 s (Camera3Stream::kWaitForBufferDuration), a dequeue 1 s.
++        static const int kReqDoneTimeoutMs = 4500;
++        // HELLO: set when waitForBufferRequestDone() gave up on the request in progress;
++        // threadLoop() then gives the buffers it receives back to cameraservice.
++        bool mRequestAbandoned = false;
++        void returnAbandonedBuffers(std::vector<HalStreamBuffer>& bufs);
+ 
+         static const int kReqWaitTimeoutMs = 33;
+         static const int kReqWaitTimesWarn = 90;   // 33ms * 90 ~= 3 sec
