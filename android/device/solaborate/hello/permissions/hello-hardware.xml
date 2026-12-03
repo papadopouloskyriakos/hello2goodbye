@@ -11,6 +11,10 @@
          HELLO. Without app_widgets the widget service does not run and Launcher3 crashes. -->
     <feature name="android.hardware.audio.output" />
     <feature name="android.hardware.screen.landscape" />
+    <!-- Portrait as on every AOSP tablet, although the TV stays landscape: Android 17 shows an
+         app's portrait-only screens letterboxed on a large landscape display. Apps with such
+         screens (Zoom, Teams) imply this feature, and the Play Store hides them without it. -->
+    <feature name="android.hardware.screen.portrait" />
     <feature name="android.software.app_widgets" />
     <feature name="android.software.home_screen" />
     <feature name="android.software.input_methods" />

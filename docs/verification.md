@@ -33,6 +33,9 @@ a reboot, not a power cycle. Details and command output in `docs/logs/2026-12-03
 | Swap | **Pass** | 512 MiB zram swap active at boot under enforcing |
 | Google apps (optional) | **Pass** | With MindTheGapps' core (owner-supplied, not distributed): Google Play services 26.11 starts from its APEX, check-in with Google succeeds, a Google account with 2-Step Verification signs in, the Play Store installs an app ([logs/2026-12-03-google-apps.md](logs/2026-12-03-google-apps.md)) |
 | Google Meet 385.0 | **Partial** | Installed from the Play Store as a 32-bit app, starts and stays open (without Google Play services it closed after a second); no call made yet |
+| Microsoft Teams | **Partial** | Installed from the Play Store (2026203802, 32-bit) once the build declared portrait and location like an AOSP tablet; starts on its welcome screen; no sign-in or call yet |
+| Jitsi Meet 26.4.0 | **Partial** | Installed from the Play Store (32-bit), starts; no call yet |
+| Cisco Webex | **Fail** | The Play Store reports it as not compatible: current releases are 64-bit only. Its web client in Chrome (installed from the Play Store) remains |
 | Zoom Workplace 7.2.5 | **Partial** | Installs as a 32-bit app (`armeabi-v7a`) and opens in its tablet layout, landscape; no call made yet |
 | SELinux enforcing | **Pass** | Enforcing from boot (no `androidboot.selinux` argument). Settings, a Camera app recording with sound, a Wi-Fi scan, Bluetooth discovery, Zoom's start and an adb root shell work, with no denial while they ran. Denials left at boot are in AOSP's own domains ([logs/2026-12-03-selinux.md](logs/2026-12-03-selinux.md)) |
 

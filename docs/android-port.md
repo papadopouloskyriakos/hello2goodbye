@@ -108,7 +108,7 @@ by inspecting the current release packages (`scripts/apkinfo.py`); nothing was i
 | Zoom Workplace | 7.2.5 | yes | 9 | confirmed, from the vendor's own download |
 | Microsoft Teams | 1416/1.0.0.2026202302 | yes | 9 | confirmed, from a third-party mirror |
 | Google Meet | 385.0 | yes | 7 | confirmed, from a third-party mirror |
-| Cisco Webex | 46.11 | package not obtained; one listing shows 64-bit only | five newest Android versions | at risk |
+| Cisco Webex | 46.11 | no: the Play Store reports it as not compatible with the HELLO (2026-12-03) | five newest Android versions | not available; web client only |
 
 The real test is installing each app on the device. Done so far (2026-12-03): Zoom 7.2.5,
 installed from Zoom's own download, runs as a 32-bit app and opens in its tablet layout; no call
@@ -117,7 +117,7 @@ made yet. Google Meet does need Google Play services: without them it closes aft
 owner (see [../android/README.md](../android/README.md)), Google Play services, the Play Store and
 a Google sign-in work on the HELLO, and Meet installs from the Play Store and starts
 ([logs/2026-12-03-google-apps.md](logs/2026-12-03-google-apps.md)); no call made yet. Teams
-is expected to work without them but is not installed yet. The fallback for any app that does not
+installs from the Play Store as a 32-bit app and starts (no call yet). The fallback for any app that does not
 work is its web client.
 
 ## Order of work

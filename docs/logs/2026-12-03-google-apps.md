@@ -107,3 +107,42 @@ Fix: `ro.lmk.lowmem_min_oom_score=900` (vendor property in `device.mk`): in that
 only cached apps. The other kill reasons (thrashing, swap short, critical pressure) are unchanged.
 Tested first as a runtime property (`setprop` plus `lmkd.reinit`): the second sign-in attempt went
 through.
+
+## Play Store: Teams and Zoom were hidden
+
+The Play Store showed "Your device isn't compatible with this version" for Microsoft Teams,
+although Teams ships 32-bit ARM code. `aapt2 dump badging` lists the features an app requires,
+including those implied by its permissions and screens:
+
+- Teams 2026202302: `android.hardware.screen.portrait` (some activities are portrait-only) and
+  `android.hardware.location` (it asks for location), besides `faketouch`, `microphone` and
+  `wifi`, which the HELLO declares.
+- Zoom 7.2.5: `android.hardware.screen.portrait`.
+- Google Meet: neither, which is why the Play Store offered it.
+
+The HELLO declared only `screen.landscape` and no location. AOSP's own tablet profile
+(`frameworks/native/data/etc/tablet_core_hardware.xml`) declares `screen.portrait`,
+`location` and `location.network`; the build now does the same: `screen.portrait` always
+(`permissions/hello-hardware.xml`; the TV stays landscape, and Android 17 shows portrait-only
+screens letterboxed on a large landscape display), `location` and `location.network` only with
+the Google apps (`gapps.mk`), which provide location from Wi-Fi networks.
+
+After that the Play Store installed Teams 2026203802, Chrome 158 and Jitsi Meet 26.4.0, all as
+32-bit apps, and showed Zoom as up to date (it was installed from Zoom's own download; the
+Play Store takes over its updates because the signature is the same).
+
+Cisco Webex stays "not compatible": the current releases are 64-bit only (the Play Store's
+answer on a device that now meets Teams' requirements; third-party mirrors list only arm64
+builds). Its web client in Chrome is the remaining way.
+
+## Other video call apps on the Play Store (checked 2026-12-03, pages only, nothing installed)
+
+| App | Play Store on the HELLO |
+|---|---|
+| Slack | installable |
+| RingCentral | installable |
+| Jitsi Meet | installable (installed) |
+| Element | installable |
+| WhatsApp, Signal, Telegram, Discord, Messenger, Viber | installable |
+| Zoho Meeting | not compatible |
+| Lark | not compatible |

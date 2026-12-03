@@ -27,6 +27,11 @@ PRODUCT_PACKAGES += \
     GoogleContactsSyncAdapter \
     GooglePartnerSetup
 
+# Location from Wi-Fi networks, which Google Play services provide (the HELLO has no GPS). Apps
+# asking for location (Teams) imply this feature, and the Play Store hides them without it.
+PRODUCT_COPY_FILES += \
+    frameworks/native/data/etc/android.hardware.location.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.location.xml
+
 # Permissions, system configuration and overlays that belong to the apps above
 PRODUCT_PACKAGES += \
     allowed_apex_com.google.android.gmssystem.xml \
