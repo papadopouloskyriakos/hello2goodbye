@@ -24,3 +24,6 @@
 
 # The default Bluetooth HAL switches the adapter with rfkill.
 /dev/rfkill                      u:object_r:bt_device:s0
+
+# I2C1: the SN3731 LED ring driver (hello-camerad)
+/dev/i2c-1                u:object_r:hello_led_device:s0

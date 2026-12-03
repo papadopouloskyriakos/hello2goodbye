@@ -280,7 +280,7 @@
 	};
 };
 
-/* SN3731 LED ring driver at 0x74: no mainline driver bound yet. */
+/* SN3731 LED ring driver at 0x74 (I2C1, enabled by the Firefly tree): driven from userspace, power in &gpio7. */
 
 &i2c2 {
 	/*
@@ -353,6 +353,20 @@
 	};
 };
 
+/*
+ * Power for the LED ring board (SN3731 at I2C1 0x74): on when GPIO7_B1 is low. The stock system
+ * drove it low from boot (pinctrl init-gpios); while it floats the SN3731 does not answer on I2C.
+ * Found 2026-12-03. No mainline driver for the SN3731: hello-camerad drives it over /dev/i2c-1.
+ */
+&gpio7 {
+	led-ring-power-hog {
+		gpio-hog;
+		gpios = <RK_PB1 GPIO_ACTIVE_HIGH>;
+		output-low;
+		line-name = "led-ring-power";
+	};
+};
+
 &pinctrl {
 	act8846 {
 		/*
@@ -402,6 +416,7 @@
 
 /*
  * Not described yet:
- *  - SN3731 LED ring on I2C1;
+ *  - GPIO8_A1 (stock: driven low) and GPIO7_A2 (stock: driven high) from the stock init-gpios,
+ *    purpose unknown; nothing found depends on them;
  *  - microSD power switch (UNVERIFIED: Firefly's GPIO7_B3 is inherited).
  */

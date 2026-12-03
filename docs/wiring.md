@@ -53,6 +53,12 @@ unit: the board uses the ACT8846.
 | Accelerometer interrupt | GPIO0_A6 | |
 | PMIC (ACT8846) power hold | GPIO0_B2 | high; low powers the board off |
 | PMIC (ACT8846) VSEL / sleep | GPIO7_A1 | high while running |
+| LED ring board power (SN3731 on I2C1) | GPIO7_B1 | low |
+
+The stock pinctrl node also drives six pins from boot (`init-gpios`; Rockchip's 3.10 driver
+uses the flag as the output level): GPIO8_A1 low, GPIO7_B1 low, GPIO4_B0 low, GPIO7_A2 high,
+GPIO0_C1 high, GPIO7_A5 high. GPIO8_A1 and GPIO7_A2 have no known purpose; GPIO7_A5 is the RK1000
+codec node's `spk_ctl_io` ([logs/2026-12-03-led-ring.md](logs/2026-12-03-led-ring.md)).
 
 On the running stock system GPIO5_B1 (Linux GPIO 169) is exported to user space as an output
 set to 1, so the microphone module is held out of reset by software.

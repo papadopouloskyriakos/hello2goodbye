@@ -5,6 +5,8 @@
 # all need them; media:media locked the camera provider out (0 cameras).
 /dev/video*                    0660 system camera
 /dev/media*                    0660 system camera
+# I2C1: the SN3731 LED ring driver, lit by hello-camerad (group camera) while the camera streams.
+/dev/i2c-1                     0660 system camera
 /dev/v4l-subdev*               0660 cameraserver camera
 /dev/dma_heap/system           0444 system system
 /dev/dma_heap/linux,cma        0660 system graphics

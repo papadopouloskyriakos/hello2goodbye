@@ -12,7 +12,7 @@ results per component). Working after boot, with no manual steps:
   (patched for the ISP, [../android/aosp-patches/](../android/aosp-patches/)); exposure and white
   balance by our small daemon `hello-camerad`. 640x480, 1280x720 and 1920x1080; the Camera app
   records 720p video with sound. Hung upside down, the HELLO turns the picture by 180 degrees
-  (accelerometer).
+  (accelerometer). The LED ring around the lens lights while an app uses the camera.
 - Microphone and HDMI audio through AOSP's default audio HAL, at the same time. Two kernel patches
   were needed for the codec (0005: its clock comes from the I2S bit clock, 0006: no click at the
   start of a recording).
@@ -24,7 +24,7 @@ results per component). Working after boot, with no manual steps:
   ([logs/2026-12-03-selinux.md](logs/2026-12-03-selinux.md)).
 
 Not done yet: a call in any meeting app; Wi-Fi association and Bluetooth pairing; HDMI audio heard
-on a TV; the LED ring; a button press on the IR remote (its key table is in
+on a TV; a look at the LED ring; a button press on the IR remote (its key table is in
 place); turning the HELLO over by hand to test the picture turn; hardware H.264 encoding (calls
 encode in software).
 
@@ -66,7 +66,7 @@ Neither has been tested by this project yet.
 | H.264 decoding | available | as in the Firefly port |
 | IR remote | `gpio-ir-recv` with the stock key table as kernel map `rc-hello` (patch 0007) | button test; power button and standby |
 | Accelerometer (MMA8452) | `mma8452` IIO driver | done for the camera: `hello-camerad` reads it and the camera HAL turns the picture when the HELLO hangs upside down (AOSP patch 0003) |
-| LED ring (SN3731) | no mainline driver | low priority |
+| LED ring (SN3731) | no mainline driver; power on GPIO7_B1 | done as a camera-in-use light: `hello-camerad` drives it over I2C |
 | Bootloader | the stock one cannot start a mainline kernel with its device tree | done: mainline U-Boot installed on the eMMC |
 | SELinux | Android 17 labels shared memory with the `memfd_file` class, a Linux 6.19 feature | done: patch 0008 and the device policy; enforcing from boot |
 

@@ -11,7 +11,8 @@
  *  3. tells the camera HAL how the HELLO is mounted. Standing on a TV the accelerometer's Z axis
  *     reads about -1 g, hanging upside down under it about +1 g; then vendor.hello.camera.inverted
  *     is 1 and the HAL turns the picture by 180 degrees. persist.vendor.hello.camera.mount
- *     (auto, upright, inverted) can override the accelerometer.
+ *     (auto, upright, inverted) can override the accelerometer;
+ *  4. lights the LED ring around the lens while the camera streams.
  *
  * It only touches the statistics and parameter nodes and the sensor controls, so it runs alongside
  * whatever opens the main path. Without a running stream it just waits.
@@ -36,6 +37,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include <linux/i2c-dev.h>
 #include <linux/media.h>
 #include <linux/rkisp1-config.h>
 #include <linux/v4l2-subdev.h>
@@ -567,6 +569,73 @@ static void set_prop(const char *name, const char *v)
 #endif
 }
 
+/*
+ * LED ring: SN3731 (the IS31FL3731's register map) on I2C1 at 0x74, powered through GPIO7_B1
+ * (device tree). Frame 0 has all 144 positions on at LED_PWM; lighting and darkening the ring is
+ * then only the shutdown register. Which positions carry LEDs, and their colours, is not known.
+ */
+#define LED_I2C "/dev/i2c-1"
+#define LED_ADDR 0x74
+#define LED_PWM 64
+#define LED_OFF_MS 1500		/* dark this long after the last frame */
+
+static int led_fd = -1, led_lit;
+
+static int led_write(const uint8_t *buf, size_t n)
+{
+	return write(led_fd, buf, n) == (ssize_t)n ? 0 : -1;
+}
+
+static int led_reg(uint8_t reg, uint8_t val)
+{
+	uint8_t b[2] = { reg, val };
+
+	return led_write(b, 2);
+}
+
+static void led_init(void)
+{
+	uint8_t buf[1 + 144];
+
+	led_fd = open(LED_I2C, O_RDWR | O_CLOEXEC);
+	if (led_fd < 0 || ioctl(led_fd, I2C_SLAVE, LED_ADDR) < 0)
+		goto fail;
+	/* function page: software shutdown, picture mode showing frame 0, no breathing, no audio sync */
+	if (led_reg(0xfd, 0x0b) || led_reg(0x0a, 0) || led_reg(0x00, 0) || led_reg(0x01, 0) ||
+	    led_reg(0x05, 0) || led_reg(0x06, 0) || led_reg(0x08, 0) || led_reg(0x09, 0))
+		goto fail;
+	/* frame 0 (register address increments with each byte): LEDs on, no blinking, PWM */
+	if (led_reg(0xfd, 0x00))
+		goto fail;
+	buf[0] = 0x00;
+	memset(buf + 1, 0xff, 18);
+	if (led_write(buf, 19))
+		goto fail;
+	buf[0] = 0x12;
+	memset(buf + 1, 0x00, 18);
+	if (led_write(buf, 19))
+		goto fail;
+	buf[0] = 0x24;
+	memset(buf + 1, LED_PWM, 144);
+	if (led_write(buf, 145) || led_reg(0xfd, 0x0b))
+		goto fail;
+	logmsg("LED ring ready (lit while the camera streams)");
+	return;
+fail:
+	logmsg("no LED ring at " LED_I2C " 0x%02x: %s", LED_ADDR, strerror(errno));
+	if (led_fd >= 0)
+		close(led_fd);
+	led_fd = -1;
+}
+
+static void led_set(int on)
+{
+	if (led_fd < 0 || on == led_lit)
+		return;
+	if (!led_reg(0x0a, on ? 1 : 0))	/* the function page stays selected */
+		led_lit = on;
+}
+
 /* called every 0.5 s or so; publishes vendor.hello.camera.inverted when the mounting changes */
 static void update_mount(void)
 {
@@ -604,6 +673,7 @@ int main(int argc, char **argv)
 	const struct entity *stats, *params, *sen;
 	struct state s = { .r_gain = 1.8, .b_gain = 1.6, .exposure = 1000, .again = 4 * GAIN_UNIT };
 	int once = 0, mfd, sfd, pfd, cfd, next_param = 0, last_log = 0, last_mount = 0;
+	int last_frame = -LED_OFF_MS;
 	uint32_t w = 1920, h = 1080;
 
 	for (int i = 1; i < argc; i++) {
@@ -662,6 +732,7 @@ int main(int argc, char **argv)
 	       s.gain_min, s.gain_max);
 	if (find_accel())
 		logmsg("no accelerometer at " ACCEL_DIR "; mounting only from persist.vendor.hello.camera.mount");
+	led_init();
 
 	for (;;) {
 		struct pollfd pf = { .fd = sfd, .events = POLLIN };
@@ -672,6 +743,7 @@ int main(int argc, char **argv)
 			update_mount();
 			last_mount = now_ms();
 		}
+		led_set(now_ms() - last_frame < LED_OFF_MS);
 		if (poll(&pf, 1, 1000) <= 0)
 			continue;
 		idx = dqbuf(sfd, V4L2_BUF_TYPE_META_CAPTURE);
@@ -679,6 +751,7 @@ int main(int argc, char **argv)
 			continue;
 		st = sb[idx].p;
 		s.frames++;
+		last_frame = now_ms();
 
 		/* act on every second frame: sensor settings take a frame or two to show */
 		if (s.frames % 2 == 0) {
