@@ -4,6 +4,10 @@
 <ExternalCamera>
     <Provider>
         <CameraIdOffset>0</CameraIdOffset>
+        <!-- Must be present, even empty: without it AOSP's loader (ExternalCameraUtils.cpp,
+             loadFromCfg) stops reading before <Device> and the HAL keeps its default FPS limits
+             (720p at 7.5 fps, 1080p at 5 fps), which drop every size above 640x480 here. -->
+        <ignore/>
     </Provider>
     <Device>
         <MaxJpegBufferSize bytes="3145728"/>
