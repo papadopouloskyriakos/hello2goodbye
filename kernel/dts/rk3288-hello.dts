@@ -161,7 +161,13 @@
 	regulator-boot-on;
 };
 
-/* VSEL is held high (see pmic_vsel), so DCDC1-3 run from their VSET1 registers. */
+/*
+ * VSEL is held high (see pmic_vsel), as by the stock kernel, so REG2-REG4 take their voltage from
+ * VSET1 (ACT8846 datasheet: VSET0 "valid when VSEL is driven low", VSET1 "when driven high").
+ * Linux programs VSET1 with kernel/patches/0003; without it REG4 stayed at its 2.0 V power-on
+ * default after a cold boot. Do not add regulator modes or suspend states to ACT8846 rails: the
+ * shared act8865 mode/suspend code addresses ACT8865 registers.
+ */
 &act8846 {
 	active-semi,vsel-high;
 };

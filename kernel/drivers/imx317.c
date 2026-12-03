@@ -16,6 +16,8 @@
 #include <linux/gpio/consumer.h>
 #include <linux/i2c.h>
 #include <linux/module.h>
+#include <linux/of.h>
+#include <linux/of_platform.h>
 #include <linux/pinctrl/consumer.h>
 #include <linux/pm_runtime.h>
 #include <linux/regulator/consumer.h>
@@ -766,6 +768,32 @@ out:
 	return ret;
 }
 
+/*
+ * The sensor's I2C and clock pins are in an I/O voltage domain that comes out of reset in 3.3 V
+ * mode. On the HELLO it is a 1.8 V domain, and the sensor does not answer until the Rockchip
+ * io-domain driver has switched the mode (which it does when it binds). Nothing orders that driver
+ * before this one, so wait for it when the board names it with "io-domains".
+ */
+static int imx317_wait_io_domains(struct device *dev)
+{
+	struct platform_device *iod;
+	struct device_node *np;
+	bool bound;
+
+	np = of_parse_phandle(dev->of_node, "io-domains", 0);
+	if (!np)
+		return 0;
+	iod = of_find_device_by_node(np);
+	of_node_put(np);
+	if (!iod)
+		return dev_err_probe(dev, -EPROBE_DEFER, "I/O voltage domains not created yet\n");
+	bound = device_is_bound(&iod->dev);
+	put_device(&iod->dev);
+	if (!bound)
+		return dev_err_probe(dev, -EPROBE_DEFER, "waiting for the I/O voltage domains\n");
+	return 0;
+}
+
 static int imx317_probe(struct i2c_client *client)
 {
 	struct device *dev = &client->dev;
@@ -775,6 +803,10 @@ static int imx317_probe(struct i2c_client *client)
 	unsigned int i;
 	u8 id;
 	int ret;
+
+	ret = imx317_wait_io_domains(dev);
+	if (ret)
+		return ret;
 
 	imx317 = devm_kzalloc(dev, sizeof(*imx317), GFP_KERNEL);
 	if (!imx317)

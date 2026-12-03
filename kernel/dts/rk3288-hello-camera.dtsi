@@ -5,8 +5,9 @@
  * TX1RX1 D-PHY. Values from the stock cam_board.xml and device tree; see docs/wiring.md.
  *
  * Needs the rk3288 ISP patches (rk3288-mainline-media), kernel/patches/0001 (TX1RX1) and the
- * IMX317 driver in kernel/drivers. Verified 2026-12-02: the sensor answers and streams
- * 1920x1080 frames through the ISP.
+ * IMX317 driver in kernel/drivers. Verified 2026-12-02 (warm, after stock): the sensor answers and
+ * streams 1920x1080 frames through the ISP. Cold boot 2026-12-03: answers only once DCDC4 (vcc_20)
+ * is at 2.5 V, so the sensor lists that rail as a supply and probes after the PMIC has set it.
  */
 
 #include <dt-bindings/power/rk3288-power.h>
@@ -79,6 +80,19 @@
 		assigned-clocks = <&cru SCLK_VIP_OUT>;
 		assigned-clock-rates = <24000000>;
 		power-gpios = <&gpio0 RK_PC1 GPIO_ACTIVE_HIGH>;
+		/*
+		 * The camera board is fed from DCDC4 (vcc_20): with that rail at its 2.0 V power-on
+		 * default the sensor does not answer, at 2.5 V it does. Which sensor supply it feeds is not
+		 * established; listing it orders the probe after the PMIC (without it the sensor probed
+		 * 20 ms after the PMIC appeared, before the rail was set, on a cold boot).
+		 */
+		dovdd-supply = <&vcc_20>;
+		/*
+		 * I2C3 and CIF_CLKOUT are in the DVP I/O voltage domain (1.8 V on the HELLO, "vcc18_cif"
+		 * in stock). It comes out of reset in 3.3 V mode, where the sensor does not answer
+		 * (tested 2026-12-03); the driver waits until the io-domain driver has set it.
+		 */
+		io-domains = <&io_domains>;
 		pinctrl-names = "default";
 		pinctrl-0 = <&cif_clkout>;
 		/* mounted upright, facing the room */
