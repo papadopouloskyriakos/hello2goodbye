@@ -352,6 +352,12 @@
  */
 &hdmi {
 	rockchip,max-pixel-clock-khz = <165000>;
+	/*
+	 * HDMI CEC on GPIO7_C0, as in the stock device tree (pin group hdmi-cec, 0x7c02) and on the
+	 * MiQi and Tinker Board S. The other CEC pin, GPIO7_C7, is the debug UART's transmit line here.
+	 */
+	pinctrl-names = "default";
+	pinctrl-0 = <&hdmi_cec_c0>;
 };
 
 /*

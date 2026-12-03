@@ -139,6 +139,10 @@ $(call inherit-product, frameworks/native/build/tablet-10in-xhdpi-2048-dalvik-he
 # and killed the hidden WebView renderer of Google's sign-in page (adj 701; 2026-12-03).
 PRODUCT_VENDOR_PROPERTIES += ro.lmk.lowmem_min_oom_score=900
 $(call inherit-product, $(FIREFLY_DEVICE_PATH)/graphics/graphics.mk)
+# With no TV on the HDMI port, drm_hwcomposer keeps the primary display as a placeholder. Our patch
+# (aosp-patches/drm_hwcomposer-0001) gives it the last mode the TV ran in; this is the size before
+# any TV was seen, so that apps lay out as on the TV and get no configuration change when it comes.
+PRODUCT_VENDOR_PROPERTIES += ro.vendor.hwc.drm.headless_mode=1920x1080
 
 # Boot animation: the hello2goodbye wordmark (bootanimation/make-bootanimation.py)
 PRODUCT_COPY_FILES += \

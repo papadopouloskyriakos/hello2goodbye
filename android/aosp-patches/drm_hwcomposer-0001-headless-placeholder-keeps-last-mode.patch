@@ -1,0 +1,147 @@
+Primary display without a connector: keep the last mode as the placeholder.
+
+source.android.com/docs/core/graphics/hotplug: a primary display is never reported as
+disconnected; it stays connected with a placeholder whose one mode matches the last active mode,
+so that apps receive no configuration change. drm_hwcomposer used a fixed 1024x768 placeholder,
+so on the HELLO (1920x1080 at 240 dpi) a TV that drops the HDMI hot-plug signal shrank every app
+from 1280x720 dp to 683x512 dp and back. Now the placeholder takes the size and physical size of
+the mode the display last ran in; before any display was seen, the size in
+ro.vendor.hwc.drm.headless_mode ("<width>x<height>"), else 1024x768 as before.
+
+diff --git a/hwc/HwcDisplay.cpp b/hwc/HwcDisplay.cpp
+index 7f3b7ee..9e2729b 100644
+--- a/hwc/HwcDisplay.cpp
++++ b/hwc/HwcDisplay.cpp
+@@ -20,6 +20,7 @@
+ 
+ #include <cinttypes>
+ #include <cstdint>
++#include <cstdio>
+ #include <sstream>
+ 
+ #include <ui/ColorSpace.h>
+@@ -650,6 +651,19 @@ bool HwcDisplay::GetDisplayEnabled() const {
+ }
+ 
+ void HwcDisplay::SetPipeline(std::shared_ptr<DrmDisplayPipeline> pipeline) {
++  // Remember the mode the display ran in: if the connector goes away, the primary display
++  // stays as a placeholder with this size, so that apps see no configuration change while
++  // the display is disconnected (source.android.com/docs/core/graphics/hotplug).
++  if (!is_virtual_ && !IsInHeadlessMode()) {
++    const HwcDisplayConfig *config = GetCurrentConfig();
++    if (config != nullptr) {
++      headless_width_ = config->mode.GetRawMode().hdisplay;
++      headless_height_ = config->mode.GetRawMode().vdisplay;
++      headless_width_mm_ = configs_.mm_width;
++      headless_height_mm_ = configs_.mm_height;
++    }
++  }
++
+   Deinit();
+ 
+   pipeline_ = std::move(pipeline);
+@@ -750,7 +764,19 @@ bool HwcDisplay::Init() {
+     configs_.GenFakeMode(virtual_disp_width_, virtual_disp_height_);
+     pipeline_->writeback_connector = pipeline_->connector;
+   } else if (IsInHeadlessMode()) {
+-    configs_.GenFakeMode(0, 0);
++    if (headless_width_ == 0) {
++      // No display seen since start: the size the product is built for, if set
++      // ("<width>x<height>"), else the generic placeholder.
++      unsigned int width = 0;
++      unsigned int height = 0;
++      if (sscanf(Properties::HeadlessMode().c_str(), "%ux%u", &width, &height) == 2 &&
++          width > 0 && width <= UINT16_MAX && height > 0 && height <= UINT16_MAX) {
++        headless_width_ = static_cast<uint16_t>(width);
++        headless_height_ = static_cast<uint16_t>(height);
++      }
++    }
++    configs_.GenFakeMode(headless_width_, headless_height_, headless_width_mm_,
++                         headless_height_mm_);
+   } else if (!configs_.Init(*pipeline_->connector->Get())) {
+     return false;
+   }
+diff --git a/hwc/HwcDisplay.h b/hwc/HwcDisplay.h
+index efbeb49..57d310e 100644
+--- a/hwc/HwcDisplay.h
++++ b/hwc/HwcDisplay.h
+@@ -372,6 +372,11 @@ class HwcDisplay : public ICompositorDisplay {
+   std::unique_ptr<HwcLayer> writeback_layer_;
+   uint16_t virtual_disp_width_{};
+   uint16_t virtual_disp_height_{};
++  // Size of the last mode a connected display ran in, for the headless placeholder.
++  uint16_t headless_width_{};
++  uint16_t headless_height_{};
++  uint32_t headless_width_mm_{};
++  uint32_t headless_height_mm_{};
+   std::shared_ptr<HalColorTransforMatrix> color_matrix_;
+   std::shared_ptr<HalColorTransforMatrix> identity_color_matrix_;
+   bool color_transform_is_identity_{};
+diff --git a/hwc/HwcDisplayConfigs.cpp b/hwc/HwcDisplayConfigs.cpp
+index 027ad92..0374b6e 100644
+--- a/hwc/HwcDisplayConfigs.cpp
++++ b/hwc/HwcDisplayConfigs.cpp
+@@ -36,7 +36,8 @@ constexpr uint32_t kHzInKHz = 1000;
+ 
+ namespace android::drm_hwcomposer {
+ 
+-void HwcDisplayConfigs::GenFakeMode(uint16_t width, uint16_t height) {
++void HwcDisplayConfigs::GenFakeMode(uint16_t width, uint16_t height,
++                                    uint32_t width_mm, uint32_t height_mm) {
+   hwc_configs.clear();
+ 
+   preferred_config_id = active_config_id = next_config_id++;
+@@ -79,8 +80,8 @@ void HwcDisplayConfigs::GenFakeMode(uint16_t width, uint16_t height) {
+       .output_type = OutputType::kSystem,
+   };
+ 
+-  mm_width = kHeadlessModeDisplayWidthMm;
+-  mm_height = kHeadlessModeDisplayHeightMm;
++  mm_width = width_mm != 0 ? width_mm : kHeadlessModeDisplayWidthMm;
++  mm_height = height_mm != 0 ? height_mm : kHeadlessModeDisplayHeightMm;
+ }
+ 
+ bool HwcDisplayConfigs::Init(DrmConnector &connector) {
+diff --git a/hwc/HwcDisplayConfigs.h b/hwc/HwcDisplayConfigs.h
+index c7e4f01..c8833d6 100644
+--- a/hwc/HwcDisplayConfigs.h
++++ b/hwc/HwcDisplayConfigs.h
+@@ -50,7 +50,8 @@ struct HwcDisplayConfig {
+ 
+ struct HwcDisplayConfigs {
+   bool Init(DrmConnector &connector);
+-  void GenFakeMode(uint16_t width, uint16_t height);
++  void GenFakeMode(uint16_t width, uint16_t height, uint32_t width_mm = 0,
++                   uint32_t height_mm = 0);
+ 
+   // Removes problematic configs from groups after they were set.
+   bool SanitizeGroups();
+diff --git a/utils/properties.cpp b/utils/properties.cpp
+index f8063a9..285af2d 100644
+--- a/utils/properties.cpp
++++ b/utils/properties.cpp
+@@ -116,6 +116,12 @@ auto Properties::InternalDisplayNames() -> std::string {
+   return {buf};
+ }
+ 
++auto Properties::HeadlessMode() -> std::string {
++  char buf[PROPERTY_VALUE_MAX] = {};
++  property_get("ro.vendor.hwc.drm.headless_mode", buf, "");
++  return {buf};
++}
++
+ auto Properties::UseOverlayPlanes() -> bool {
+   return (property_get_bool("ro.vendor.hwc.use_overlay_planes", 1) != 0);
+ }
+diff --git a/utils/properties.h b/utils/properties.h
+index 1c9b182..c38fa68 100644
+--- a/utils/properties.h
++++ b/utils/properties.h
+@@ -30,6 +30,7 @@ class Properties {
+  public:
+   static auto IsPresentFenceNotReliable() -> bool;
+   static auto InternalDisplayNames() -> std::string;
++  static auto HeadlessMode() -> std::string;
+   static auto UseOverlayPlanes() -> bool;
+   static auto ScaleWithGpu() -> bool;
+   static auto EnableVirtualDisplay() -> bool;
