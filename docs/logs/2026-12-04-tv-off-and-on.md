@@ -37,3 +37,10 @@ powered on while the TV is off (the kernel console and the boot animation then r
 display, which the test above does not cover).
 
 Verified 2026-12-04.
+
+Correction (later the same night): the opening paragraph overstates how often this case happens.
+Most TVs keep the hot-plug signal high in standby, and the driver keeps the output on while it is
+high, so Android sees nothing at all; only a TV that drops the signal leads to the case tested
+here. Forcing the connector in sysfs skips the driver's own hot-plug handling. Also, Android's rule
+for a disconnected primary display is a placeholder with the last active mode, not 1024x768, so
+that apps get no configuration change; see [2026-12-04-hdmi-mode.md](2026-12-04-hdmi-mode.md).

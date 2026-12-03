@@ -7,8 +7,10 @@ Status on 2026-12-03: Android 17 runs on the HELLO from its own eMMC, started by
 ([flashing.md](flashing.md) for the installation, [verification.md](verification.md) for the
 results per component). Working after boot, with no manual steps:
 
-- HDMI video at 1920x1080 (kernel display driver, Mesa Panfrost for the GPU), also on a 4K TV,
-  which scales it up ([logs/2026-12-03-hdmi-4k-tv.md](logs/2026-12-03-hdmi-4k-tv.md)).
+- HDMI video at 1920x1080 (kernel display driver, Mesa Panfrost for the GPU) on a PC monitor; on
+  a 4K TV the kernel offers 1080p at most, so the TV scales it up (simulated with a TV's EDID,
+  [logs/2026-12-03-hdmi-4k-tv.md](logs/2026-12-03-hdmi-4k-tv.md); HDMI mode registers checked,
+  [logs/2026-12-04-hdmi-mode.md](logs/2026-12-04-hdmi-mode.md); no real TV yet).
 - Camera: the IMX317 through the RK3288 ISP, presented to apps by AOSP's external camera service
   (patched for the ISP, [../android/aosp-patches/](../android/aosp-patches/)); exposure and white
   balance by our small daemon `hello-camerad`. 640x480, 1280x720 and 1920x1080; the Camera app

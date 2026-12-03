@@ -6,14 +6,19 @@ Tested 2026-12-03 on the HELLO, booted from its own eMMC. Most boots in these te
 or a reboot; one followed a power cycle (see "CPU under load"). Details and command output in
 `docs/logs/2026-12-03-*.md`.
 
+Where the results were measured: on the bench, with a PC monitor (its HDMI input runs the link in
+DVI mode: no audio, no TV picture settings) and the author's network. "Simulated" marks a result
+where a signal was produced in software, "injected" a key press that was not made by hand. No
+result comes from a meeting room with a TV yet; those are listed at the end.
+
 | Component | Result | Evidence |
 |---|---|---|
 | Boot | **Pass** | Boot ROM -> Rockchip DDR blob + our SPL -> U-Boot -> Android 17 from the eMMC; `sys.boot_completed=1` 51-56 s after a reboot (U-Boot without network console since 2026-12-03; before that 5 of 5 reboots with one kernel start each). The boot disk is named by partition UUID: before that, 9 of 10 boots without the author's debug settings restarted ([logs/2026-12-03-boot-race.md](logs/2026-12-03-boot-race.md)) |
 | CPU under load | **Pass** | Four cores busy for 5 minutes: 1.608 GHz for the first 140 s, then the thermal governor held the CPU at 68-71 C (trip point 70 C) at 1.2-1.512 GHz; no resets, no kernel errors. Since 2026-12-03 the limits are 75/80 C as on stock. After a power cycle (power-on reset, regulator registers read back as set): 1.608 GHz at 1.35 V for about 4 minutes up to 75 C, then 1.416-1.512 GHz, no reset. With these limits 15 minutes of 720p recording stay at 1.608 GHz, 73-75 C, 27 fps ([logs/2026-12-03-load-and-memory.md](logs/2026-12-03-load-and-memory.md)) |
 | Serial number | **Pass** | From the SoC's eFuse CPU ID via U-Boot: device tree `/serial-number`, `ro.serialno`, adb serial |
-| HDMI video | **Pass** | 1920x1080 on a DELL E2414H through the kernel display driver and drm_hwcomposer. On a 4K TV the kernel offers modes up to 1080p only (patch 0009), so Android drives 1920x1080 at 60 Hz and the TV scales it up: tested with a 4K TV's EDID on the bench ([logs/2026-12-03-hdmi-4k-tv.md](logs/2026-12-03-hdmi-4k-tv.md)), not yet on a real 4K TV |
-| TV off and on | **Pass** | With the HDMI hot-plug signal simulated: the TV off for 20 s and on again, and Android's display stack started with no TV and the TV on later, both return to 1920x1080 at 60 Hz with no crash ([logs/2026-12-04-tv-off-and-on.md](logs/2026-12-04-tv-off-and-on.md)). Not yet with a real TV |
-| HDMI audio | **Partial** | Android's audio HAL plays to PCM 1 at 48 kHz, a 4 s test tone takes 4.08 s, also while the microphone records. Nobody has listened: the bench display has no speakers |
+| HDMI video | **Partial** | 1920x1080 on a DELL E2414H monitor through the kernel display driver and drm_hwcomposer, with the link in DVI mode. With a TV's EDID (bench) the driver switches to HDMI mode and sets limited-range RGB, the AVI InfoFrame (video code 16, 16:9, underscan) and 48 kHz audio as the HDMI specification asks, read from its registers ([logs/2026-12-04-hdmi-mode.md](logs/2026-12-04-hdmi-mode.md)). On a 4K TV the kernel offers modes up to 1080p only (patch 0009), so Android drives 1920x1080 at 60 Hz and the TV scales it up: simulated with a 4K TV's EDID ([logs/2026-12-03-hdmi-4k-tv.md](logs/2026-12-03-hdmi-4k-tv.md)). Not yet seen on a TV (black level, cropped edges) |
+| TV off and on | **Simulated** | A TV that keeps the hot-plug signal high in standby or on another input (most do) changes nothing: the driver keeps the output on while it is high (from the driver code, [logs/2026-12-04-hdmi-mode.md](logs/2026-12-04-hdmi-mode.md)). A TV that drops it was simulated by forcing the connector off and on: Android returns to 1920x1080 at 60 Hz with no crash, but in between apps see a 1024x768 placeholder instead of the last mode, against Android's rule (fix planned) ([logs/2026-12-04-tv-off-and-on.md](logs/2026-12-04-tv-off-and-on.md)). Not yet with a real TV |
+| HDMI audio | **Partial** | Android's audio HAL plays to PCM 1 at 48 kHz, a 4 s test tone takes 4.08 s, also while the microphone records. Nobody has listened: the bench display has no speakers. The bench link runs in DVI mode, which carries no audio; with a TV's EDID the driver sets the audio clock (N 6144) and channel status (48 kHz, 16 bit) while a stream plays ([logs/2026-12-04-hdmi-mode.md](logs/2026-12-04-hdmi-mode.md)) |
 | Microphone | **Pass** | Codec IN2 through the AOSP audio HAL: Camera video carries room sound; quiet room about -49 dBFS. No click at the start of a recording (patch 0006) |
 | Microphone array | **Partial** | Not visible to Android: a voice DSP (Conexant CX2092x family, I2C4 0x41) sends one processed signal to the codec. Its output routing can be switched to one unprocessed microphone (two inputs found) and back; both reach Android, far louder than the processed signal ([logs/2026-12-03-microphone-dsp.md](logs/2026-12-03-microphone-dsp.md)). Which capsule is which, and how many there are, needs a tap test; the build leaves the processed output on |
 | Camera | **Pass** | IMX317 through the RK3288 ISP: 640x480, 1280x720 and 1920x1080 advertised; preview; Camera app records 1280x720 H.264 with AAC sound, since 2026-12-03 on the hardware encoder at 29.7 fps (software encoder before: about 27 fps, CPU throttling). Starting and stopping a recording: 13 times without an error, including the first recording after a boot (AOSP patch 0002). Defect pixel correction on: fixed hot pixels in the dark at full gain 70-76 -> 24 ([logs/2026-12-03-camera-dpcc.md](logs/2026-12-03-camera-dpcc.md)); colour correction and lens shading from the module's own calibration ([logs/2026-12-03-camera-colour.md](logs/2026-12-03-camera-colour.md)); noise reduction: luma noise -60 %, colour noise -44 to -49 % at 16x gain ([logs/2026-12-03-camera-noise.md](logs/2026-12-03-camera-noise.md)). 4K: not offered. Video cannot be encoded above 1920x1088 by the hardware; 4K still photos were left out by decision (no use in a meeting room) |
@@ -53,8 +58,9 @@ or a reboot; one followed a power cycle (see "CPU under load"). Details and comm
 
 - A call in each meeting app (Meet, Zoom, Teams, Jitsi Meet), and an H.264 call between two
   people (Chrome or Jitsi Meet); whether each app's incoming call makes the LED ring blink.
-- HDMI audio heard on a TV; how the apps look on a TV from a sofa; 1920x1080 on a real 4K TV; the
-  TV switched off, to another input and back, and the HELLO started while the TV is off.
+- HDMI audio heard on a TV; the TV's black level and edges; how the apps look on a TV from a sofa;
+  1920x1080 on a real 4K TV; the TV switched off, to another input and back, and the HELLO started
+  while the TV is off; CEC with the TV.
 - The IR remote and the case buttons pressed by hand; an air mouse or a Bluetooth remote.
 - The LED ring's start-up pulse and call blink seen by eye.
 - The HELLO turned upside down (picture turn).

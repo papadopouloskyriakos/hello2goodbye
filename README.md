@@ -21,8 +21,8 @@ Not affiliated with Solaborate. Everything here was worked out on one unit owned
 Verified 2026-12-03, on one unit: **Android 17 runs on the HELLO from its own eMMC**, on a mainline
 Linux 6.18 kernel and a current U-Boot, with SELinux enforcing. Working: the camera (preview and
 720p video with sound at 30 frames per second, also in long recordings), the microphone, HDMI
-video at 1920x1080 (also on a 4K TV, which scales it up, and after the TV is switched off and
-on; both simulated on the bench, see [docs/verification.md](docs/verification.md)), Wi-Fi on 2.4 and 5 GHz, Ethernet, hardware H.264 decoding and encoding, the LED ring (lit
+video at 1920x1080 on a PC monitor (on a TV only simulated so far: a 4K TV, the TV switched off
+and on; see [docs/verification.md](docs/verification.md)), Wi-Fi on 2.4 and 5 GHz, Ethernet, hardware H.264 decoding and encoding, the LED ring (lit
 while the camera is on, pulsing while Android starts, blinking while a call rings), a home screen
 made for the remote, and the project's own boot logo. Bluetooth pairs with a PC. A new install
 comes up ready on the first boot. HDMI audio plays but has not been heard yet; the IR receiver
