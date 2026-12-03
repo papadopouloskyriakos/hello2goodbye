@@ -3,22 +3,30 @@
 Goal: turn the HELLO back into a meeting-room video call device with current apps (Google
 Meet, Zoom, Microsoft Teams and similar) on its TV.
 
-Status on 2026-12-02: the Android image is building; nothing to flash yet. Done so far:
+Status on 2026-12-03: Android 17 runs on the HELLO from its own eMMC, started by our U-Boot
+([flashing.md](flashing.md) for the installation, [verification.md](verification.md) for the
+results per component). Working after boot, with no manual steps:
 
-- A current U-Boot and a mainline Linux 6.18 kernel start on the HELLO from RAM, over USB, with
-  nothing written to the device ([ram-boot.md](ram-boot.md)). Working on that kernel: processor,
-  memory, eMMC, microSD, Ethernet, HDMI output through the kernel's own display driver
-  (1920x1080), temperature sensors, the sound card (codec and HDMI audio devices), Wi-Fi
-  (interface up; not yet associated) and the camera (IMX317 streaming through the ISP, with
-  automatic exposure and white balance from our own small daemon, `hello-camerad`).
-- The board turns out to be a close relative of the Firefly-RK3288 reference design: the same
-  ACT8846 and SYR827/SYR828 power chips and the same Ethernet wiring. The device tree
-  ([../kernel/dts/rk3288-hello.dts](../kernel/dts/rk3288-hello.dts)) builds on the mainline
-  Firefly one and changes what differs; [wiring.md](wiring.md) has the details.
-- The Android 17 product for the HELLO ([../android/](../android/)) builds on the reference port
-  of the Firefly-RK3288 and has been written to a microSD card; its first boot on the device is
-  next. Apps will see the camera through AOSP's external camera service, patched for the ISP
-  ([../android/aosp-patches/](../android/aosp-patches/)).
+- HDMI video at 1920x1080 (kernel display driver, Mesa Panfrost for the GPU).
+- Camera: the IMX317 through the RK3288 ISP, presented to apps by AOSP's external camera service
+  (patched for the ISP, [../android/aosp-patches/](../android/aosp-patches/)); exposure and white
+  balance by our small daemon `hello-camerad`. 640x480, 1280x720 and 1920x1080; the Camera app
+  records 720p video with sound.
+- Microphone and HDMI audio through AOSP's default audio HAL, at the same time. Two kernel patches
+  were needed for the codec (0005: its clock comes from the I2S bit clock, 0006: no click at the
+  start of a recording).
+- Ethernet with a fixed MAC address, a serial number (both derived from the SoC's eFuse by
+  U-Boot), Wi-Fi and Bluetooth up at boot.
+- Zoom installs as a 32-bit app and opens in its tablet layout.
+
+Not done yet: a call in any meeting app; Wi-Fi association and Bluetooth pairing; HDMI audio heard
+on a TV; the accelerometer, LED ring and IR remote; SELinux in enforcing mode (it runs permissive);
+hardware H.264 encoding (calls encode in software).
+
+The board turns out to be a close relative of the Firefly-RK3288 reference design: the same
+ACT8846 and SYR827/SYR828 power chips and the same Ethernet wiring. The device tree
+([../kernel/dts/rk3288-hello.dts](../kernel/dts/rk3288-hello.dts)) builds on the mainline
+Firefly one and changes what differs; [wiring.md](wiring.md) has the details.
 
 ## Why not stay on the stock system
 
@@ -46,13 +54,13 @@ Neither has been tested by this project yet.
 |---|---|---|
 | SoC, eMMC, HDMI, Ethernet, USB | supported | a device tree for the HELLO, written from the stock one |
 | GPU | Panfrost | follow the Firefly port |
-| Wi-Fi and Bluetooth (AP6356S) | `brcmfmac` works (interface up), `hci_bcm` not tried | firmware and NVRAM from the owner's own stock image ([../android/extract-files.sh](../android/extract-files.sh)) |
-| Audio codec (RT3261) | covered by the `rt5640` driver family | routing for the single microphone input, HDMI playback |
-| Camera (IMX317) | driver ported ([../kernel/drivers/imx317.c](../kernel/drivers/imx317.c)), streams through `rkisp1`; exposure and white balance by `hello-camerad` | test in Android through the external camera service; colour tuning. Image quality will differ from stock, because the manufacturer's tuning does not carry over |
+| Wi-Fi and Bluetooth (AP6356S) | `brcmfmac` and `hci_bcm` work: interface and adapter up at boot | firmware, NVRAM and Bluetooth patch file from the owner's own stock image ([../android/extract-files.sh](../android/extract-files.sh)); association and pairing not tested |
+| Audio codec (RT3261) | `rt5640` driver with patches 0005 and 0006 | done: microphone route set at boot, HDMI playback, both at once |
+| Camera (IMX317) | driver ported ([../kernel/drivers/imx317.c](../kernel/drivers/imx317.c)), streams through `rkisp1`; exposure and white balance by `hello-camerad` | works in Android; colour tuning remains. Image quality will differ from stock, because the manufacturer's tuning does not carry over |
 | H.264 encoding for calls | out-of-tree patches | integrate and expose to Android |
 | H.264 decoding | available | as in the Firefly port |
 | LED ring, accelerometer, IR remote | drivers exist for the chip families | low priority |
-| Bootloader | the stock one cannot start a mainline kernel with its device tree | mainline U-Boot; runs from RAM today, eMMC installation later |
+| Bootloader | the stock one cannot start a mainline kernel with its device tree | done: mainline U-Boot installed on the eMMC |
 
 ## Build profile
 
@@ -87,8 +95,13 @@ by inspecting the current release packages (`scripts/apkinfo.py`); nothing was i
 | Google Meet | 385.0 | yes | 7 | confirmed, from a third-party mirror |
 | Cisco Webex | 46.11 | package not obtained; one listing shows 64-bit only | five newest Android versions | at risk |
 
-The real test is installing each app on the device once the new system runs. The fallback for
-any app that does not install is its web client.
+The real test is installing each app on the device. Done so far (2026-12-03): Zoom 7.2.5,
+installed from Zoom's own download, runs as a 32-bit app and opens in its tablet layout; no call
+made yet. The build contains no Google Play Services. The Google Meet app is expected to need them
+(not tried); Meet would then need either Google's services added by the owner or its web client
+in a browser. Teams
+is expected to work without them but is not installed yet. The fallback for any app that does not
+work is its web client.
 
 ## Order of work
 

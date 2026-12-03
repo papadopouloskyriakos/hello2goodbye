@@ -1,5 +1,28 @@
 # Hardware verification matrix
 
+## Image: Android 17 (AOSP) on mainline Linux 6.18.60, installed on the eMMC with our U-Boot
+
+Tested 2026-12-03 on the HELLO, booted from its own eMMC. Boots in these tests followed a reset or
+a reboot, not a power cycle. Details and command output in `docs/logs/2026-12-03-*.md`.
+
+| Component | Result | Evidence |
+|---|---|---|
+| Boot | **Pass** | Boot ROM -> Rockchip DDR blob + our SPL -> U-Boot -> Android 17 from the eMMC; `sys.boot_completed=1` 108 s after the reset (two update cycles) |
+| CPU under load | **Pass** | Four cores busy for 5 minutes: 1.608 GHz for the first 140 s, then the thermal governor held the CPU at 68-71 C (trip point 70 C) at 1.2-1.512 GHz; no resets, no kernel errors. After a reboot, not yet after a power cycle |
+| Serial number | **Pass** | From the SoC's eFuse CPU ID via U-Boot: device tree `/serial-number`, `ro.serialno`, adb serial |
+| HDMI video | **Pass** | 1920x1080 on a DELL E2414H through the kernel display driver and drm_hwcomposer |
+| HDMI audio | **Partial** | Android's audio HAL plays to PCM 1 at 48 kHz, a 4 s test tone takes 4.08 s, also while the microphone records. Nobody has listened: the bench display has no speakers |
+| Microphone | **Pass** | Codec IN2 through the AOSP audio HAL: Camera video carries room sound; quiet room about -49 dBFS. No click at the start of a recording (patch 0006) |
+| Camera | **Pass** | IMX317 through the RK3288 ISP: 640x480, 1280x720 and 1920x1080 advertised; preview; Camera app records 1280x720 H.264 at about 27 fps with AAC sound |
+| Ethernet | **Pass** | DHCP and internet access; MAC fixed (derived from the CPU ID), same after two reboots |
+| Wi-Fi | **Partial** | `wlan0` up with the stock AP6356S firmware at boot; not associated (no network configured) |
+| Bluetooth | **Partial** | Adapter on at boot (BCM4356A2 patch file loaded); no scan or pairing done |
+| USB device (adb) | **Pass** | adb over the OTG port in every test |
+| USB host | **Not tested** | No USB device plugged in under Android 17 yet |
+| Accelerometer | **Not tested** | No Android sensor HAL for it yet |
+| LED ring, IR remote | **Not tested** | |
+| Zoom Workplace 7.2.5 | **Partial** | Installs as a 32-bit app (`armeabi-v7a`) and opens in its tablet layout, landscape; no call made yet |
+
 ## Image: mainline Linux 6.18.60 test kernel, started from RAM (no Android yet)
 
 Tested 2026-12-02 with `kernel/build-test-kernel.sh` and `rk3288-hello.dtb`, booted through

@@ -18,7 +18,15 @@ Not affiliated with Solaborate. Everything here was worked out on one unit owned
 
 ## Status
 
-Verified 2026-12-02, on one unit:
+Verified 2026-12-03, on one unit: **Android 17 runs on the HELLO from its own eMMC**, on a
+mainline Linux 6.18 kernel and a current U-Boot. Working: the camera (preview and 720p video),
+the microphone, HDMI video, Ethernet. HDMI audio plays but has not been heard yet; Wi-Fi and
+Bluetooth come up at boot but have not been connected or paired yet. Zoom installs and starts.
+Results per component: [docs/verification.md](docs/verification.md). There is no release to download yet;
+[docs/flashing.md](docs/flashing.md) explains how to build and install it yourself, and
+[docs/android-port.md](docs/android-port.md) what is still missing.
+
+Earlier steps, verified 2026-12-02:
 
 - The hardware is identified (Rockchip RK3288, 2 GB RAM, 8 GB eMMC, Sony IMX317 camera).
   See [docs/hardware.md](docs/hardware.md).
@@ -27,16 +35,8 @@ Verified 2026-12-02, on one unit:
 - The whole eMMC can be backed up and verified over USB. See [docs/backup.md](docs/backup.md).
 - The stock Android 5.1.1 can be opened up: network ADB with root, and the stock Android
   launcher instead of the dead Solaborate one. See [docs/stock-adb.md](docs/stock-adb.md).
-
 - A current U-Boot and a mainline Linux 6.18 kernel can be started on the device from RAM, over
-  USB, without writing anything to it. The kernel reached a shell with the processor, memory,
-  storage and Ethernet working. See [docs/ram-boot.md](docs/ram-boot.md).
-
-In progress, nothing to flash yet:
-
-- A build of Android 17 on a mainline Linux kernel, set up for video calls on a TV.
-  See [docs/android-port.md](docs/android-port.md) for the plan and its risks, and
-  [docs/flashing.md](docs/flashing.md) for how installing it is expected to work.
+  USB, without writing anything to it. See [docs/ram-boot.md](docs/ram-boot.md).
 
 ## If you own a HELLO
 

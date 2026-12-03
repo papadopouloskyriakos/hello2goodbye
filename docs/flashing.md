@@ -1,62 +1,108 @@
 # Installing the new build
 
-There is no release to install yet. The procedure below builds Android 17 yourself and runs it
-from a microSD card, leaving the eMMC and the stock system untouched. Not tested end to end yet:
-the build and the card writing work (2026-12-02); the first boot on the device is pending.
-See [android-port.md](android-port.md) for where the work stands.
+There is no release to download yet: you build Android 17 yourself and install it. Two ways,
+both run on the author's unit:
 
-What you can do today:
+- **From a microSD card**, leaving the eMMC and the stock system untouched. Verified 2026-12-02,
+  with the difference noted below.
+- **On the HELLO's own eMMC**, replacing the stock system and its bootloader. Verified 2026-12-03,
+  with the same difference.
 
-- Back up your unit: [backup.md](backup.md).
-- Open up the stock system: [stock-adb.md](stock-adb.md).
-- Run U-Boot and mainline Linux from RAM: [ram-boot.md](ram-boot.md).
+The difference: the author's bootloaders were built with `HELLO_NETCONSOLE=<PC address>` set,
+which adds a network console that sends U-Boot's and the kernel's messages to that PC. The plain
+builds named below have not been run on a device.
 
-## Android 17 from a microSD card (not tested yet)
+What works on the new system: [verification.md](verification.md). Where the work stands:
+[android-port.md](android-port.md).
 
-You need a Linux PC that can build AOSP (x86-64, about 400 GB of disk, ideally 64 GB of RAM),
-`rkdeveloptool`, the USB-A to USB-A cable, a microSD card of 16 GB or more, and your stock
-backup (for the Wi-Fi firmware).
+Before anything else:
+
+- Back up your unit and keep the backup off the device: [backup.md](backup.md). The eMMC install
+  erases the stock system, and your backup holds the only copy of your unit's Wi-Fi calibration.
+- Run U-Boot and mainline Linux from RAM once, to see that your unit behaves like the author's:
+  [ram-boot.md](ram-boot.md).
+
+## Build (all ways)
+
+You need a Linux PC that can build AOSP (x86-64, about 400 GB of disk, ideally 64 GB of RAM;
+32 GB with swap works when the build runs with fewer jobs), docker, `rkdeveloptool`, `fastboot`,
+the USB-A to USB-A cable and your stock backup (for the Wi-Fi and Bluetooth firmware).
 
 1. Sync AOSP 17 with the Firefly-RK3288 port's pinned manifest into `~/hello-build/aosp`, and
    clone the port into `~/hello-build/android-firefly-rk3288` (see the port's BUILD.md).
-2. Build the kernel: `kernel/build-test-kernel.sh --android`.
-3. Copy the device files from your backup:
+2. Apply both patches in `android/aosp-patches/`: `hardware-interfaces-0001-*.patch` in
+   `~/hello-build/aosp/hardware/interfaces` and `connectivity-0001-*.patch` in
+   `~/hello-build/aosp/packages/modules/Connectivity` (`git apply`).
+3. Build the kernel: `kernel/build-test-kernel.sh --android`.
+4. Copy the device files from your backup:
    `android/extract-files.sh <backup>/system.img ~/hello-build/aosp`
    (add `HELLO_ADB_KEY=~/.android/adbkey.pub` to use ADB without the on-screen prompt).
-4. Apply `android/aosp-patches/hardware-interfaces-0001-*.patch` in
-   `~/hello-build/aosp/hardware/interfaces` (`git apply`).
 5. Build: `android/build-android.sh`. The result is in
    `~/hello-build/aosp/out/target/product/hello`.
-6. Build the two RAM bootloaders: `bootloader/build-ram-uboot.sh --sd-reader` and
+
+## Way 1: from a microSD card
+
+Verified 2026-12-02 with the network-console variants of the two RAM bootloaders: Android 17
+reached `sys.boot_completed=1` from a card written by `write-sd-card.sh`.
+
+1. Build the two RAM bootloaders: `bootloader/build-ram-uboot.sh --sd-reader` and
    `bootloader/build-ram-uboot.sh --sd-boot`.
-7. Put the card in the HELLO, put the HELLO in loader mode, and run
+2. Put the card in the HELLO, put the HELLO in loader mode
+   ([hardware.md](hardware.md#flashing-mode)), and run
    `scripts/ram-boot-uboot.sh bootloader/out-sd-reader/hello-ram-uboot-loader.bin`.
-   The card appears on the PC as a USB disk ("UMS disk"). Check its size before going on.
-8. Write it: `sudo android/write-sd-card.sh ~/hello-build/aosp/out/target/product/hello /dev/sdX`.
+   The card appears on the PC as a USB disk ("UMS disk 0"). Check its size before going on.
+3. Write it: `sudo android/write-sd-card.sh ~/hello-build/aosp/out/target/product/hello /dev/sdX`.
    This erases the card.
-9. Eject the disk on the PC (`eject /dev/sdX`). The HELLO boots Android 17 from the card.
+4. Eject the disk on the PC (`eject /dev/sdX`). The HELLO boots Android 17 from the card.
 
 Later boots: put the HELLO in loader mode and run `scripts/ram-boot-uboot.sh` with
-`bootloader/out-sd/hello-ram-uboot-loader.bin`. Without that the HELLO starts its stock system
-as before.
+`bootloader/out-sd-boot/hello-ram-uboot-loader.bin`. Without that the HELLO starts its stock
+system as before. The first boot on a fresh card takes several minutes.
 
-## How installation is expected to work
+## Way 2: on the eMMC
 
-This is the plan, not a tested procedure.
+Verified 2026-12-03 with the network-console variants of both bootloaders.
 
-1. **Try it from a microSD card first.** The first releases are meant to boot from a card in
-   the HELLO's microSD slot and leave the eMMC, and with it the stock system, untouched.
-   Remove the card and the device is as it was.
-2. **Install to the eMMC later**, with `rkdeveloptool` in flashing mode, the same way the
-   backup is made. This replaces the stock system. It will require a verified backup and a
-   tested way back.
-3. **Bring your own firmware files.** The Wi-Fi firmware and calibration and similar files
-   belong to the manufacturer and are not distributed here. The installer will take them from
-   your own backup.
+**This erases the whole eMMC, including the stock system and its bootloader.**
 
-## What will be published with a release
+1. Build the RAM bootloader that offers the eMMC to the PC, and the bootloader to install:
+   `bootloader/build-ram-uboot.sh --emmc-reader` and `bootloader/build-ram-uboot.sh --storage`.
+2. Put the HELLO in loader mode and run
+   `scripts/ram-boot-uboot.sh bootloader/out-emmc-reader/hello-ram-uboot-loader.bin`.
+   The eMMC appears on the PC as a USB disk ("UMS disk 0", 7456 MiB). Check that it is the HELLO
+   before going on: the script below refuses any disk that does not have exactly the HELLO's
+   eMMC size.
+3. Write it:
+   `sudo HELLO_I_MEAN_EMMC=yes android/write-emmc.sh ~/hello-build/aosp/out/target/product/hello bootloader/out-storage /dev/sdX`.
+   It writes a new partition table, the system images and then the boot block, and reads every
+   piece back. About 7 minutes.
+4. Eject the disk on the PC (`eject /dev/sdX`). The HELLO resets and boots Android 17 from its
+   eMMC. The first boot takes about 5 minutes.
 
-- The images, with checksums.
-- The exact commands, each marked "Verified" with a date or "Not tested".
-- A list of what works and what does not on that release.
-- The way back to stock.
+From then on the HELLO starts Android 17 on its own. Our U-Boot looks at the microSD card first:
+a card written by `write-sd-card.sh` is booted instead of the eMMC.
+
+### Updating an installed system
+
+Verified 2026-12-03 (used for every change since the install).
+
+1. Bring the HELLO into the chip's USB mode (mask ROM), either by holding RES while powering it
+   on, or from running Android 17 as root:
+   `adb root; adb shell "devmem 0xff730094 4 0xef08a53c; reboot hello-maskrom"`.
+2. `rkdeveloptool db bootloader/out-emmc-reader/hello-ram-uboot-loader.bin`: the eMMC appears as
+   a USB disk.
+3. `sudo android/update-emmc-partitions.sh /dev/sdX system=<image> vendor=<image> boot/boot/zImage=<file> ...`
+   writes only the named partitions or boot files, and reads each back. userdata is kept.
+4. Eject the disk; the HELLO boots the updated system.
+
+### Ways back
+
+- If our bootloader fails before Linux starts, its watchdog resets the HELLO into mask ROM, and
+  step 2 above works again. Holding RES at power-on does the same. Both verified 2026-12-02/03.
+- To the stock system: export the eMMC as in step 2 and write your backup back to the disk.
+  Not tested: the export was checked against the backup read-only, nothing has been restored.
+
+## Your own firmware files
+
+The Wi-Fi and Bluetooth firmware and the Wi-Fi calibration belong to the manufacturer and are
+not distributed here. `android/extract-files.sh` takes them from your own backup.
