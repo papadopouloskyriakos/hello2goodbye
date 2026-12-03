@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # hello-diag (debug builds only): a flight recorder for bring-up. Each boot gets its own directory
-# under /data/vendor/hello/diag; the files can be read back from the microSD card on a PC after
-# the HELLO has restarted, whether or not Android finished booting.
+# under /data/vendor/hello/diag (the newest 5 are kept); the files can be read with adb, or on a PC
+# through the eMMC export of the RAM U-Boot when Android did not finish booting.
 #
 #   logcat.txt          all log buffers, written continuously (rotated at 8 MiB, 4 files)
 #   dmesg-first.txt     kernel log as early as /data is writable (kernel boot from 0 s)
@@ -15,8 +15,16 @@
 
 base=/data/vendor/hello/diag
 mkdir -p $base
-n=1
-while [ -e $base/boot-$n ]; do n=$((n + 1)); done
+# Number this boot after the highest record and keep the newest 5 (this one included). A record
+# holds up to 32 MiB of log; without a limit, a HELLO that is switched off every night would fill
+# /data within months (99 records, 539 MiB, on 2026-12-04).
+keep=5
+boots() { ls $base | sed -n 's/^boot-\([0-9][0-9]*\)$/\1/p' | sort -n; }
+last=$(boots | tail -n 1)
+n=$(( ${last:-0} + 1 ))
+for old in $(boots); do
+    [ $old -le $((n - keep)) ] && rm -rf $base/boot-$old
+done
 d=$base/boot-$n
 mkdir -p $d
 
