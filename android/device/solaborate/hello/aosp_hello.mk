@@ -9,7 +9,19 @@
 $(call inherit-product, $(SRC_TARGET_DIR)/product/handheld_system.mk)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/languages_default.mk)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/handheld_system_ext.mk)
-$(call inherit-product, $(SRC_TARGET_DIR)/product/aosp_product.mk)
+# Product partition as in AOSP's generic_no_telephony.mk (handheld_product.mk), plus the parts of
+# aosp_product.mk that are not about telephony. aosp_product.mk itself adds the Phone (Dialer) and
+# Messaging apps and an APN list, which have nothing to work with on the HELLO.
+$(call inherit-product, $(SRC_TARGET_DIR)/product/handheld_product.mk)
+$(call inherit-product-if-exists, frameworks/base/data/sounds/AllAudio.mk)
+PRODUCT_PRODUCT_PROPERTIES += \
+    ro.config.ringtone?=Ring_Synth_04.ogg \
+    ro.config.notification_sound?=pixiedust.ogg
+PRODUCT_PACKAGES += \
+    initial-package-stopped-states-aosp.xml \
+    PhotoTable \
+    preinstalled-packages-platform-aosp-product.xml \
+    ThemePicker
 $(call inherit-product, $(SRC_TARGET_DIR)/product/media_vendor.mk)
 $(call inherit-product, device/solaborate/hello/device.mk)
 

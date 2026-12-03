@@ -53,15 +53,15 @@ PRODUCT_PACKAGES += \
     tinypcminfo \
     tinycap
 
-# Camera: pipeline setup and 3A (hello-camerad), presented to apps through AOSP's external camera
-# service, patched for the ISP's multi-planar NV12 output (android/aosp-patches)
 PRODUCT_PACKAGES += hello-bootwatch
+PRODUCT_PACKAGES_DEBUG += hello-diag.sh
 
 # Home screen for a TV (home/): every app as a large tile, usable with the IR remote's D-pad or a
 # pointer. Launcher3 stays installed: it provides the recent apps screen and the taskbar.
 PRODUCT_PACKAGES += Hello2goodbyeHome
-PRODUCT_PACKAGES_DEBUG += hello-diag.sh
 
+# Camera: pipeline setup and 3A (hello-camerad), presented to apps through AOSP's external camera
+# service, patched for the ISP's multi-planar NV12 output (android/aosp-patches)
 PRODUCT_PACKAGES += \
     hello-camerad \
     android.hardware.camera.provider-V1-external-service

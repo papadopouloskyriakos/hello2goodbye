@@ -54,3 +54,20 @@ build date in `build.prop`, compared file by file against `/product` on the devi
 
 Not yet done: pressing the real remote's keys and moving a real air mouse over it (needs a person
 at the device).
+
+## Phone and Messaging removed
+
+The tiles also showed Phone and Messaging. The HELLO has no telephony, and the product makefile
+meant to leave it out, but it inherited AOSP's `aosp_product.mk`, which adds AOSP's telephony
+product apps. The product partition is now composed like AOSP's own `generic_no_telephony.mk`
+(`handheld_product.mk`), plus the parts of `aosp_product.mk` that are not about telephony
+(sounds, ringtone defaults, Photo Table, the wallpaper picker).
+
+The new product image differs from the installed one by: no Dialer, Messaging (with its two
+native libraries) and IMS entitlement apps, their permission files, the APN list, and one property
+the vendor partition already overrides (`ro.com.android.dataroaming`). The system, system_ext and
+vendor build outputs did not change.
+
+After installing it: boot to `boot_completed` in 52 s, SELinux enforcing, the three packages gone
+(`pm path` empty), no default phone or SMS app, the home screen without the two tiles, no crashes.
+
