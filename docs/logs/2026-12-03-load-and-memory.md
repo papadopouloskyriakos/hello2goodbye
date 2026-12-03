@@ -1,4 +1,4 @@
-# 2026-12-03: sustained load, memory and app heap sizes
+# 2026-12-03: sustained load, temperature limits, memory and app heap sizes
 
 Device: Android 17 from eMMC, SELinux enforcing, case closed, standing on the desk. Load: the
 AOSP Camera app recording 1280x720 video with sound for 15 minutes, the closest thing to a video
@@ -34,6 +34,28 @@ throttling from 75 C, critical at 90 C.
 The CPU went from 50 C to 69 C in ten minutes at 1608 MHz, then the clock moved between 1416 and
 1608 MHz to hold 69-70 C, and the frame rate dropped to 20-24 per second. Nothing failed: the app
 kept recording, no errors in the log.
+
+## Temperature limits as on stock
+
+The stock firmware's device tree gives the CPU a target temperature of 80 C (`target-temp =
+<0x50>` in its `clk_core` node), with the clock lowered in steps above it. The same recording
+with the limits changed at runtime (`/sys/class/thermal/thermal_zone0/trip_point_0_temp` 75000,
+`trip_point_1_temp` 80000; critical trip 90 C and hardware shutdown 95 C unchanged), starting
+from 54 C:
+
+| Minute | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Video frames per second | 27.3 | 27.6 | 27.4 | 27.1 | 27.4 | 27.4 | 27.4 | 27.3 | 27.3 | 27.3 | 27.3 | 27.3 | 27.3 |
+
+The CPU levelled off at 73-75 C and stayed at 1608 MHz throughout; video gaps longer than 100 ms
+went from 71 to 6. The device tree now sets these limits (`cpu_alert0` 75 C, `cpu_alert1` 80 C;
+the compiled tree differs from the previous one in those two values only). After installing it,
+the zone reports 75000, 80000 and 90000 from boot.
+
+Not explained yet: in both runs the end of the recording file did not parse cleanly (`ffprobe`:
+"partial file"; the video index stops 18 s and 88 s before the end of the file). The script ends
+the recording with a tap on the shutter button and closes the app 8 s later, which may be too
+early for a file this large; the short recordings of the regular checks are complete.
 
 ## Memory
 

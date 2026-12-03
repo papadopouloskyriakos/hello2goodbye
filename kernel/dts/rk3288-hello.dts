@@ -191,6 +191,20 @@
 };
 
 /*
+ * CPU temperature limits. The stock firmware let the CPU reach 80 C before lowering its clock
+ * (target-temp in the stock device tree); rk3288.dtsi starts at 70 C, which a 720p recording
+ * reaches after ten minutes in the closed case. Throttling now starts at 75 C and is at full
+ * strength from 80 C; the critical trip (90 C) and the hardware shutdown (95 C) stay.
+ */
+&cpu_alert0 {
+	temperature = <75000>;
+};
+
+&cpu_alert1 {
+	temperature = <80000>;
+};
+
+/*
  * "reboot maskrom": the boot ROM's USB download mode (mask ROM), from which a computer can load a
  * loader and repair the eMMC. The boot ROM enters it at reset when this value is in PMU_SYS_REG0
  * (BOOT_BROM_DOWNLOAD; the binding header of this kernel has no name for it). Used by init on a

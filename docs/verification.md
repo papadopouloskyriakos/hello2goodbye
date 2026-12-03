@@ -8,7 +8,7 @@ a reboot, not a power cycle. Details and command output in `docs/logs/2026-12-03
 | Component | Result | Evidence |
 |---|---|---|
 | Boot | **Pass** | Boot ROM -> Rockchip DDR blob + our SPL -> U-Boot -> Android 17 from the eMMC; `sys.boot_completed=1` 51-56 s after a reboot (U-Boot without network console since 2026-12-03; before that 5 of 5 reboots with one kernel start each). The boot disk is named by partition UUID: before that, 9 of 10 boots without the author's debug settings restarted ([logs/2026-12-03-boot-race.md](logs/2026-12-03-boot-race.md)) |
-| CPU under load | **Pass** | Four cores busy for 5 minutes: 1.608 GHz for the first 140 s, then the thermal governor held the CPU at 68-71 C (trip point 70 C) at 1.2-1.512 GHz; no resets, no kernel errors. After a reboot, not yet after a power cycle |
+| CPU under load | **Pass** | Four cores busy for 5 minutes: 1.608 GHz for the first 140 s, then the thermal governor held the CPU at 68-71 C (trip point 70 C) at 1.2-1.512 GHz; no resets, no kernel errors. After a reboot, not yet after a power cycle. Since 2026-12-03 the limits are 75/80 C as on stock: 15 minutes of 720p recording stay at 1.608 GHz, 73-75 C, 27 fps ([logs/2026-12-03-load-and-memory.md](logs/2026-12-03-load-and-memory.md)) |
 | Serial number | **Pass** | From the SoC's eFuse CPU ID via U-Boot: device tree `/serial-number`, `ro.serialno`, adb serial |
 | HDMI video | **Pass** | 1920x1080 on a DELL E2414H through the kernel display driver and drm_hwcomposer |
 | HDMI audio | **Partial** | Android's audio HAL plays to PCM 1 at 48 kHz, a 4 s test tone takes 4.08 s, also while the microphone records. Nobody has listened: the bench display has no speakers |
