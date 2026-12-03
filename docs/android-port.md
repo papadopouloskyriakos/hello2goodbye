@@ -56,7 +56,9 @@ projects that show it works on this chip:
   the same kernel that make the RK3288 camera interface (`rkisp1` over MIPI CSI-2) and the
   hardware H.264 encoder work.
 
-Neither has been tested by this project yet.
+This port builds on both: the Firefly port's kernel patch, device files and Codec2 decoder, and
+the camera patches of the second (with this project's patches on top). Its encoder patches are
+not integrated yet.
 
 ## Per-component outlook
 
@@ -64,11 +66,11 @@ Neither has been tested by this project yet.
 |---|---|---|
 | SoC, eMMC, HDMI, Ethernet, USB | supported | a device tree for the HELLO, written from the stock one |
 | GPU | Panfrost | follow the Firefly port |
-| Wi-Fi and Bluetooth (AP6356S) | `brcmfmac` and `hci_bcm` work: interface and adapter up at boot | firmware, NVRAM and Bluetooth patch file from the owner's own stock image ([../android/extract-files.sh](../android/extract-files.sh)); association and pairing not tested |
+| Wi-Fi and Bluetooth (AP6356S) | `brcmfmac` and `hci_bcm` work: interface and adapter up at boot | firmware, NVRAM and Bluetooth patch file from the owner's own stock image ([../android/extract-files.sh](../android/extract-files.sh)); Wi-Fi joins a WPA2 network on 2.4 GHz, Bluetooth pairs |
 | Audio codec (RT3261) | `rt5640` driver with patches 0005 and 0006 | done: microphone route set at boot, HDMI playback, both at once |
 | Camera (IMX317) | driver ported ([../kernel/drivers/imx317.c](../kernel/drivers/imx317.c)), streams through `rkisp1`; exposure and white balance by `hello-camerad` | works in Android; colour tuning remains. Image quality will differ from stock, because the manufacturer's tuning does not carry over |
-| H.264 encoding for calls | out-of-tree patches | integrate and expose to Android |
-| H.264 decoding | available | as in the Firefly port |
+| H.264 encoding for calls | out-of-tree patches; the 6.18 tree here has only the encoder's JPEG mode | integrate the patches and write a Codec2 encoder for them. Lower priority: the meeting apps checked so far encode in software |
+| H.264 decoding | works: Codec2 decoder from the Firefly port on the `hantro-vpu` driver | done: 1080p at 44 frames per second ([logs/2026-12-03-video-decode.md](logs/2026-12-03-video-decode.md)) |
 | IR remote, case buttons | `gpio-ir-recv` with the stock key table as kernel map `rc-hello` (patch 0007); both case buttons in `gpio-keys` | the power button puts Android in standby (display and HDMI off, system running); pressing the buttons by hand remains |
 | Accelerometer (MMA8452) | `mma8452` IIO driver | done for the camera: `hello-camerad` reads it and the camera HAL turns the picture when the HELLO hangs upside down (AOSP patch 0003) |
 | LED ring (SN3731) | no mainline driver; power on GPIO7_B1 | done as a camera-in-use light: `hello-camerad` drives it over I2C |
