@@ -138,5 +138,8 @@ it, otherwise every later boot waits for a confirmation and ends in mask ROM.
 
 ## Your own firmware files
 
-The Wi-Fi and Bluetooth firmware and the Wi-Fi calibration belong to the manufacturer and are
-not distributed here. `android/extract-files.sh` takes them from your own backup.
+The Wi-Fi and Bluetooth firmware, the Wi-Fi calibration and the camera module's calibration
+belong to their manufacturers and are not distributed here. `android/extract-files.sh` takes them
+from your own backup; it converts the camera calibration (`/etc/IMX317.xml`) for `hello-camerad`
+with `android/device/solaborate/hello/camera/make-camera-tuning.py`. Without that file the camera
+works without colour correction and lens shading correction.

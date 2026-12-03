@@ -13,8 +13,8 @@ Status 2026-12-03: runs on the HELLO, installed on its eMMC; see
 - `build-android.sh`: the whole build, unattended and restartable, inside the Firefly port's
   builder container: fixes to the port, Mesa host tools, the port's install step, FFmpeg, then
   the `aosp_hello` product. `port-fixes/` holds the fixes it applies to the port.
-- `extract-files.sh`: copies the Wi-Fi firmware from your own stock backup into
-  `vendor/solaborate/hello`. These files are not distributed here.
+- `extract-files.sh`: copies the Wi-Fi and Bluetooth firmware and the camera calibration from
+  your own stock backup into `vendor/solaborate/hello`. These files are not distributed here.
 - `write-sd-card.sh`: writes the built image to a microSD card, to boot it with the RAM
   bootloader (`bootloader/build-ram-uboot.sh --sd-boot`) without touching the eMMC.
 - `write-emmc.sh`: installs the build and our U-Boot on the HELLO's eMMC (erases the stock

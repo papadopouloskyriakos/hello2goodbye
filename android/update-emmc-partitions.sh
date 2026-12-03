@@ -21,7 +21,9 @@ name=$(basename "$dev")
 [ "$(tr -d ' ' < /sys/block/$name/device/model 2>/dev/null)" = UMSdisk0 ] || { echo "$dev is not U-Boot's USB disk; refusing" >&2; exit 1; }
 [ "$(cat /sys/block/$name/size)" = "$want" ] || { echo "$dev is not the HELLO eMMC ($want sectors); refusing" >&2; exit 1; }
 partprobe "$dev" 2>/dev/null || true
-part(){ local n i; for i in $(seq 1 15); do n=$(lsblk -nro NAME,PARTLABEL "$dev" | awk -v l="$1" '$2==l{print $1}'); [ -n "$n" ] && { echo "/dev/$n"; return 0; }; sleep 1; done; return 1; }
+udevadm settle --timeout=15 2>/dev/null || true
+# lsblk can list a partition before udev has made its device node: wait for both
+part(){ local n i; for i in $(seq 1 15); do n=$(lsblk -nro NAME,PARTLABEL "$dev" | awk -v l="$1" '$2==l{print $1}'); [ -n "$n" ] && [ -b "/dev/$n" ] && { echo "/dev/$n"; return 0; }; sleep 1; done; return 1; }
 for a in "$@"; do
     p=${a%%=*}; img=${a#*=}
     case "$p" in

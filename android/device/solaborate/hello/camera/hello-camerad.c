@@ -8,7 +8,8 @@
  *  1. configures the media pipeline once: sensor -> ISP -> main path resizer at the sensor size;
  *  2. runs automatic exposure and white balance from the ISP's statistics node: exposure time and
  *     analogue gain on the sensor, colour gains and black level in the ISP (through the params node),
- *     with the ISP's defect pixel correction on (hot pixels);
+ *     with the ISP's defect pixel correction on (hot pixels), and colour correction and lens
+ *     shading from the camera module's calibration when /vendor/etc/hello-camera-tuning.txt exists;
  *  3. tells the camera HAL how the HELLO is mounted. Standing on a TV the accelerometer's Z axis
  *     reads about -1 g, hanging upside down under it about +1 g; then vendor.hello.camera.inverted
  *     is 1 and the HAL turns the picture by 180 degrees. persist.vendor.hello.camera.mount
@@ -18,7 +19,9 @@
  * It only touches the statistics and parameter nodes and the sensor controls, so it runs alongside
  * whatever opens the main path. Without a running stream it just waits.
  *
- * Usage: hello-camerad [-v] [-1]   (-v: log every adjustment; -1: configure the pipeline and exit)
+ * Usage: hello-camerad [-v] [-1] [-t <tuning file>] [-n ccm|lsc]
+ *   -v: log every adjustment; -1: configure the pipeline and exit; -t: another tuning file;
+ *   -n: leave the colour correction (ccm) or the lens shading (lsc) off, for comparisons
  */
 
 #include <dirent.h>
@@ -369,6 +372,16 @@ struct state {
 	unsigned frames;
 };
 
+/*
+ * Colour correction and lens shading (see update_tuning): what the ISP was last given, and whether
+ * the next parameter buffer has to carry it.
+ */
+static struct rkisp1_cif_isp_ctk_config ctk_cur;
+static struct rkisp1_cif_isp_lsc_config lsc_cur;
+static int tune_on, tune_started, ctk_dirty, lsc_dirty, no_ccm, no_lsc;
+static const char *tune_light = "-";
+static double tune_light_w, tune_vig;
+
 static uint16_t to_q8(double g)
 {
 	long v = lround(g * 256.0);
@@ -521,6 +534,26 @@ static void fill_params(struct rkisp1_params_cfg *p, const struct state *s, uint
 			      RKISP1_CIF_ISP_MODULE_GOC | RKISP1_CIF_ISP_MODULE_DPCC;
 	p->module_ens = p->module_en_update;
 	p->module_cfg_update = p->module_en_update;
+
+	/*
+	 * Colour correction and lens shading: on with a tuning file, their tables only when they
+	 * changed; otherwise explicitly off (the ISP keeps both until told, also across streams).
+	 */
+	p->module_en_update |= RKISP1_CIF_ISP_MODULE_CTK | RKISP1_CIF_ISP_MODULE_LSC;
+	if (tune_on && !no_ccm) {
+		p->module_ens |= RKISP1_CIF_ISP_MODULE_CTK;
+		if (ctk_dirty) {
+			p->others.ctk_config = ctk_cur;
+			p->module_cfg_update |= RKISP1_CIF_ISP_MODULE_CTK;
+		}
+	}
+	if (tune_on && !no_lsc) {
+		p->module_ens |= RKISP1_CIF_ISP_MODULE_LSC;
+		if (lsc_dirty) {
+			p->others.lsc_config = lsc_cur;
+			p->module_cfg_update |= RKISP1_CIF_ISP_MODULE_LSC;
+		}
+	}
 }
 
 /* AWB in YCbCr mode measures after the colour gains; undo them to get the sensor's ratios */
@@ -579,6 +612,307 @@ static int run_ae(struct state *s, const struct rkisp1_cif_isp_ae_stat *ae)
 	s->exposure = lines;
 	s->again = gain;
 	return 1;
+}
+
+/* ---------------------------------------------------------------- colour and lens shading */
+
+/*
+ * Colour correction and lens shading from the camera module's calibration: the stock system's
+ * IMX317.xml, converted by make-camera-tuning.py (android/extract-files.sh; not distributed). Per
+ * illuminant the file gives the white balance gains under that light, a colour correction matrix,
+ * and lens shading tables at two levels of vignetting correction. The daemon blends the
+ * illuminants by how close the current white balance gains are to theirs, and lowers the
+ * vignetting correction as the sensor gain rises (less noise in the corners), as the stock camera
+ * engine did. Without the file the picture has neither.
+ *
+ * The white balance itself does not change: the matrices map grey to grey, so grey world settles
+ * on the same gains with or without them.
+ */
+#define TUNING_FILE "/vendor/etc/hello-camera-tuning.txt"
+#define MAX_ILLUMINANTS 8
+#define MAX_VIG_POINTS 8
+#define LSC_SAMPLES (RKISP1_CIF_ISP_LSC_SAMPLES_MAX * RKISP1_CIF_ISP_LSC_SAMPLES_MAX)
+#define LSC_SECTORS RKISP1_CIF_ISP_LSC_SECTORS_TBL_SIZE
+#define LIGHT_SIGMA 0.15	/* width of an illuminant's weight, in log white balance gain */
+#define CTK_MIN_STEP 2		/* resend the matrix when a coefficient moves this much (1/128) */
+#define LSC_MIN_STEP 4		/* resend the tables when a sample moves this much (1/1024) */
+
+struct illuminant {
+	char name[16];
+	double r, b;				/* white balance gains under this light, green 1 */
+	double ccm[9];
+	uint16_t lsc[2][4][LSC_SAMPLES];	/* [level][R, Gr, Gb, B], 1024 = 1.0 */
+	unsigned have;				/* bit 0: matrix, bits 1-8: tables */
+};
+
+static struct {
+	int n, n_vig;
+	unsigned w, h;
+	double levels[2];			/* vignetting correction of the two table sets, % */
+	double vig_gain[MAX_VIG_POINTS], vig_pct[MAX_VIG_POINTS];
+	uint16_t sx[LSC_SECTORS], sy[LSC_SECTORS];
+	struct illuminant ill[MAX_ILLUMINANTS];
+} tuning;
+
+/* the numbers after the keyword; -1 when there are more than max */
+static int rest_numbers(char **save, double *v, int max)
+{
+	char *tok;
+	int n = 0;
+
+	while ((tok = strtok_r(NULL, " \t\r\n", save))) {
+		if (n == max)
+			return -1;
+		v[n++] = strtod(tok, NULL);
+	}
+	return n;
+}
+
+static int load_tuning(const char *path, unsigned w, unsigned h)
+{
+	static const char *const channels[4] = { "r", "gr", "gb", "b" };
+	static double v[LSC_SAMPLES];
+	struct illuminant *cur = NULL;
+	FILE *f = fopen(path, "re");
+	char *line = NULL, *save, *key, *tok;
+	size_t cap = 0;
+	int lineno = 0, n, ok = 0;
+	unsigned sum_x = 0, sum_y = 0;
+
+	if (!f) {
+		logmsg("no camera tuning (%s: %s): colour correction and lens shading off", path,
+		       strerror(errno));
+		return -1;
+	}
+	memset(&tuning, 0, sizeof(tuning));
+	while (getline(&line, &cap, f) > 0) {
+		lineno++;
+		key = strtok_r(line, " \t\r\n", &save);
+		if (!key || key[0] == '#')
+			continue;
+		if (!strcmp(key, "resolution")) {
+			tok = strtok_r(NULL, " \t\r\n", &save);
+			if (!tok || sscanf(tok, "%ux%u", &tuning.w, &tuning.h) != 2)
+				goto bad;
+		} else if (!strcmp(key, "lsc_sectors_x") || !strcmp(key, "lsc_sectors_y")) {
+			uint16_t *s = key[12] == 'x' ? tuning.sx : tuning.sy;
+
+			if (rest_numbers(&save, v, LSC_SECTORS) != LSC_SECTORS)
+				goto bad;
+			for (int i = 0; i < LSC_SECTORS; i++) {
+				if (v[i] < 1 || v[i] > 1000)
+					goto bad;
+				s[i] = (uint16_t)v[i];
+			}
+		} else if (!strcmp(key, "lsc_levels")) {
+			if (rest_numbers(&save, tuning.levels, 2) != 2 ||
+			    tuning.levels[0] <= tuning.levels[1])
+				goto bad;
+		} else if (!strcmp(key, "vignetting")) {
+			n = rest_numbers(&save, v, 2 * MAX_VIG_POINTS);
+			if (n < 2 || n % 2)
+				goto bad;
+			tuning.n_vig = n / 2;
+			for (int i = 0; i < tuning.n_vig; i++) {
+				tuning.vig_gain[i] = v[2 * i];
+				tuning.vig_pct[i] = v[2 * i + 1];
+				if (i && tuning.vig_gain[i] <= tuning.vig_gain[i - 1])
+					goto bad;
+			}
+		} else if (!strcmp(key, "illuminant")) {
+			if (tuning.n == MAX_ILLUMINANTS || !(tok = strtok_r(NULL, " \t\r\n", &save)))
+				goto bad;
+			cur = &tuning.ill[tuning.n++];
+			snprintf(cur->name, sizeof(cur->name), "%s", tok);
+			if (rest_numbers(&save, v, 2) != 2 || v[0] <= 0 || v[1] <= 0)
+				goto bad;
+			cur->r = v[0];
+			cur->b = v[1];
+		} else if (!strcmp(key, "ccm")) {
+			if (!cur || rest_numbers(&save, cur->ccm, 9) != 9)
+				goto bad;
+			cur->have |= 1;
+		} else if (!strcmp(key, "lsc")) {
+			int level = -1, ch = -1;
+
+			if (!cur || !(tok = strtok_r(NULL, " \t\r\n", &save)))
+				goto bad;
+			for (int i = 0; i < 2; i++)
+				if (atoi(tok) == (int)tuning.levels[i])
+					level = i;
+			if (level < 0 || !(tok = strtok_r(NULL, " \t\r\n", &save)))
+				goto bad;
+			for (int i = 0; i < 4; i++)
+				if (!strcmp(tok, channels[i]))
+					ch = i;
+			if (ch < 0 || rest_numbers(&save, v, LSC_SAMPLES) != LSC_SAMPLES)
+				goto bad;
+			for (int i = 0; i < LSC_SAMPLES; i++) {
+				if (v[i] < 0 || v[i] > 4095)
+					goto bad;
+				cur->lsc[level][ch][i] = (uint16_t)v[i];
+			}
+			cur->have |= 1u << (1 + level * 4 + ch);
+		}
+	}
+	for (int i = 0; i < LSC_SECTORS; i++) {
+		sum_x += tuning.sx[i];
+		sum_y += tuning.sy[i];
+	}
+	if (!tuning.n || !tuning.n_vig) {
+		logmsg("camera tuning %s: incomplete", path);
+	} else if (tuning.w != w || tuning.h != h || 2 * sum_x != w || 2 * sum_y != h) {
+		logmsg("camera tuning %s is for %ux%u, the sensor runs %ux%u: not used", path, tuning.w,
+		       tuning.h, w, h);
+	} else {
+		ok = 1;
+		for (int i = 0; i < tuning.n; i++)
+			if (tuning.ill[i].have != 0x1ff) {
+				logmsg("camera tuning %s: %s incomplete", path, tuning.ill[i].name);
+				ok = 0;
+			}
+	}
+	free(line);
+	fclose(f);
+	if (!ok)
+		return -1;
+	logmsg("camera tuning %s: %d illuminants, colour correction and lens shading on", path,
+	       tuning.n);
+	return 0;
+bad:
+	logmsg("camera tuning %s: line %d not understood", path, lineno);
+	free(line);
+	fclose(f);
+	return -1;
+}
+
+/* vignetting correction in % for a sensor gain, linear between the file's points */
+static double vignetting(double gain)
+{
+	if (gain <= tuning.vig_gain[0])
+		return tuning.vig_pct[0];
+	for (int i = 1; i < tuning.n_vig; i++)
+		if (gain <= tuning.vig_gain[i])
+			return tuning.vig_pct[i - 1] + (tuning.vig_pct[i] - tuning.vig_pct[i - 1]) *
+				(gain - tuning.vig_gain[i - 1]) / (tuning.vig_gain[i] - tuning.vig_gain[i - 1]);
+	return tuning.vig_pct[tuning.n_vig - 1];
+}
+
+/* 11-bit two's complement, 4 integer and 7 fraction bits */
+static uint16_t ctk_coeff(double c)
+{
+	long v = lround(c * 128.0);
+
+	if (v < -1024)
+		v = -1024;
+	if (v > 1023)
+		v = 1023;
+	return (uint16_t)(v & 0x7ff);
+}
+
+static int ctk_value(uint16_t c)
+{
+	return c & 0x400 ? (int)c - 0x800 : (int)c;
+}
+
+static void update_tuning(const struct state *s)
+{
+	static struct rkisp1_cif_isp_lsc_config lsc;
+	struct rkisp1_cif_isp_ctk_config ctk;
+	uint16_t (*tbl[4])[RKISP1_CIF_ISP_LSC_SAMPLES_MAX] = {
+		lsc.r_data_tbl, lsc.gr_data_tbl, lsc.gb_data_tbl, lsc.b_data_tbl
+	};
+	double w[MAX_ILLUMINANTS], d2[MAX_ILLUMINANTS], sum = 0, ccm[9] = { 0 }, frac;
+	double lr = log(s->r_gain), lb = log(s->b_gain);
+	int best = 0, step = 0;
+
+	if (!tune_on)
+		return;
+
+	/* illuminant weights: a Gaussian around each light's white balance gains */
+	for (int i = 0; i < tuning.n; i++) {
+		double dr = lr - log(tuning.ill[i].r), db = lb - log(tuning.ill[i].b);
+
+		d2[i] = dr * dr + db * db;
+		if (d2[i] < d2[best])
+			best = i;
+		w[i] = exp(-d2[i] / (2 * LIGHT_SIGMA * LIGHT_SIGMA));
+		sum += w[i];
+	}
+	if (sum < 1e-9) {		/* far from every light: the nearest one */
+		for (int i = 0; i < tuning.n; i++)
+			w[i] = i == best;
+		sum = 1;
+	}
+
+	tune_vig = vignetting(s->again / GAIN_UNIT);
+	frac = (tune_vig - tuning.levels[1]) / (tuning.levels[0] - tuning.levels[1]);
+	if (frac < 0)
+		frac = 0;
+	if (frac > 1)
+		frac = 1;
+
+	memset(&ctk, 0, sizeof(ctk));
+	for (int i = 0; i < tuning.n; i++)
+		for (int k = 0; k < 9; k++)
+			ccm[k] += w[i] / sum * tuning.ill[i].ccm[k];
+	for (int k = 0; k < 9; k++)
+		ctk.coeff[k / 3][k % 3] = ctk_coeff(ccm[k]);
+
+	memset(&lsc, 0, sizeof(lsc));
+	for (int c = 0; c < 4; c++)
+		for (int k = 0; k < LSC_SAMPLES; k++) {
+			double v = 0;
+
+			for (int i = 0; i < tuning.n; i++)
+				v += w[i] / sum * (frac * tuning.ill[i].lsc[0][c][k] +
+						   (1 - frac) * tuning.ill[i].lsc[1][c][k]);
+			tbl[c][k / RKISP1_CIF_ISP_LSC_SAMPLES_MAX][k % RKISP1_CIF_ISP_LSC_SAMPLES_MAX] =
+				(uint16_t)lround(v);
+		}
+	for (int i = 0; i < LSC_SECTORS; i++) {
+		lsc.x_size_tbl[i] = tuning.sx[i];
+		lsc.y_size_tbl[i] = tuning.sy[i];
+		lsc.x_grad_tbl[i] = (uint16_t)lround(32768.0 / tuning.sx[i]);
+		lsc.y_grad_tbl[i] = (uint16_t)lround(32768.0 / tuning.sy[i]);
+	}
+	lsc.config_width = tuning.w;
+	lsc.config_height = tuning.h;
+
+	/* only send what moved noticeably: the tables are rewritten in the ISP's interrupt */
+	for (int k = 0; k < 9; k++) {
+		int d = abs(ctk_value(ctk.coeff[k / 3][k % 3]) -
+			    ctk_value(ctk_cur.coeff[k / 3][k % 3]));
+
+		if (d > step)
+			step = d;
+	}
+	if (!tune_started || step >= CTK_MIN_STEP) {
+		ctk_cur = ctk;
+		ctk_dirty = 1;
+	}
+	step = 0;
+	for (int c = 0; c < 4 && step < LSC_MIN_STEP; c++) {
+		uint16_t (*a)[RKISP1_CIF_ISP_LSC_SAMPLES_MAX] = tbl[c];
+		uint16_t (*b)[RKISP1_CIF_ISP_LSC_SAMPLES_MAX] =
+			c == 0 ? lsc_cur.r_data_tbl : c == 1 ? lsc_cur.gr_data_tbl :
+			c == 2 ? lsc_cur.gb_data_tbl : lsc_cur.b_data_tbl;
+
+		for (int k = 0; k < LSC_SAMPLES; k++) {
+			int d = abs((int)a[k / RKISP1_CIF_ISP_LSC_SAMPLES_MAX][k % RKISP1_CIF_ISP_LSC_SAMPLES_MAX] -
+				    (int)b[k / RKISP1_CIF_ISP_LSC_SAMPLES_MAX][k % RKISP1_CIF_ISP_LSC_SAMPLES_MAX]);
+
+			if (d > step)
+				step = d;
+		}
+	}
+	if (!tune_started || step >= LSC_MIN_STEP) {
+		lsc_cur = lsc;
+		lsc_dirty = 1;
+	}
+	tune_started = 1;
+	tune_light = tuning.ill[best].name;
+	tune_light_w = w[best] / sum;
 }
 
 static int now_ms(void)
@@ -758,12 +1092,19 @@ int main(int argc, char **argv)
 	int once = 0, mfd, sfd, pfd, cfd, next_param = 0, last_log = 0, last_mount = 0;
 	int last_frame = -LED_OFF_MS;
 	uint32_t w = 1920, h = 1080;
+	const char *tuning_file = TUNING_FILE;
 
 	for (int i = 1; i < argc; i++) {
 		if (!strcmp(argv[i], "-v"))
 			verbose = 1;
 		else if (!strcmp(argv[i], "-1"))
 			once = 1;
+		else if (!strcmp(argv[i], "-t") && i + 1 < argc)
+			tuning_file = argv[++i];
+		else if (!strcmp(argv[i], "-n") && i + 1 < argc && !strcmp(argv[i + 1], "ccm"))
+			no_ccm = ++i;
+		else if (!strcmp(argv[i], "-n") && i + 1 < argc && !strcmp(argv[i + 1], "lsc"))
+			no_lsc = ++i;
 	}
 
 	/* the ISP driver may still be probing at boot */
@@ -796,11 +1137,15 @@ int main(int argc, char **argv)
 	    get_ctrl_range(cfd, V4L2_CID_ANALOGUE_GAIN, &s.gain_min, &s.gain_max))
 		return 1;
 
+	tune_on = !load_tuning(tuning_file, w, h);
+	update_tuning(&s);
+
 	for (int i = 0; i < NB_STATS; i++)
 		qbuf(sfd, V4L2_BUF_TYPE_META_CAPTURE, i, 0);
 	/* one parameter buffer waits in the queue, so a new stream starts from the last settings */
 	fill_params(pb[0].p, &s, w, h);
-	qbuf(pfd, V4L2_BUF_TYPE_META_OUTPUT, 0, sizeof(struct rkisp1_params_cfg));
+	if (!qbuf(pfd, V4L2_BUF_TYPE_META_OUTPUT, 0, sizeof(struct rkisp1_params_cfg)))
+		ctk_dirty = lsc_dirty = 0;
 	next_param = 1;
 	{
 		enum v4l2_buf_type t = V4L2_BUF_TYPE_META_CAPTURE;
@@ -834,6 +1179,9 @@ int main(int argc, char **argv)
 			continue;
 		st = sb[idx].p;
 		s.frames++;
+		/* a new stream: send the colour and shading tables again with the next settings */
+		if (now_ms() - last_frame > 1000)
+			ctk_dirty = lsc_dirty = tune_on;
 		last_frame = now_ms();
 
 		/* act on every second frame: sensor settings take a frame or two to show */
@@ -846,14 +1194,17 @@ int main(int argc, char **argv)
 				set_ctrl(cfd, V4L2_CID_EXPOSURE, (int32_t)s.exposure);
 				set_ctrl(cfd, V4L2_CID_ANALOGUE_GAIN, (int32_t)s.again);
 			}
+			update_tuning(&s);
 
 			/* reclaim finished parameter buffers, then queue the new settings */
 			while (dqbuf(pfd, V4L2_BUF_TYPE_META_OUTPUT) >= 0)
 				;
 			fill_params(pb[next_param].p, &s, w, h);
 			if (!qbuf(pfd, V4L2_BUF_TYPE_META_OUTPUT, next_param,
-				  sizeof(struct rkisp1_params_cfg)))
+				  sizeof(struct rkisp1_params_cfg))) {
 				next_param = (next_param + 1) % NB_PARAMS;
+				ctk_dirty = lsc_dirty = 0;
+			}
 
 			if (verbose || now_ms() - last_log > 10000) {
 				const struct rkisp1_cif_isp_awb_meas *m = &st->params.awb.awb_mean[0];
@@ -862,10 +1213,11 @@ int main(int argc, char **argv)
 
 				for (int i = 0; i < RKISP1_CIF_ISP_AE_MEAN_MAX_V10; i++)
 					ae += st->params.ae.exp_mean[i];
-				logmsg("frame %u: AE %u, AWB Y %u Cb %u Cr %u (n %u) -> gains R %.2f B %.2f, exposure %.0f gain %.2fx",
+				logmsg("frame %u: AE %u, AWB Y %u Cb %u Cr %u (n %u) -> gains R %.2f B %.2f, exposure %.0f gain %.2fx, light %s %.0f%% shading %.0f%%",
 				       s.frames, ae / RKISP1_CIF_ISP_AE_MEAN_MAX_V10, m->mean_y_or_g,
 				       m->mean_cb_or_b, m->mean_cr_or_r, m->cnt,
-				       s.r_gain, s.b_gain, s.exposure, s.again / GAIN_UNIT);
+				       s.r_gain, s.b_gain, s.exposure, s.again / GAIN_UNIT,
+				       tune_light, 100 * tune_light_w, tune_on ? tune_vig : 0);
 				last_log = now_ms();
 			}
 		}
