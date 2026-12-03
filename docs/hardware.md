@@ -14,7 +14,7 @@ the public FCC filing. "Verified" means seen on that unit on the date given.
 | Wi-Fi and Bluetooth | AMPAK AP6356S (Broadcom BCM4356), 802.11a/b/g/n/ac | kernel log, FCC test reports |
 | Audio codec | Realtek RT3261 family on I2C | kernel log, ALSA |
 | Microphone | one mono analog channel on codec input IN2 | see [logs/2026-12-02-microphone-path.md](logs/2026-12-02-microphone-path.md) |
-| LED ring | SN3731 LED driver on I2C, driven from user space | I2C device name |
+| LED ring | 24 RGB LEDs on an SN3731 LED driver (I2C), driven from user space | I2C device name; stock app and kernel driver ([logs/2026-12-03-led-ring.md](logs/2026-12-03-led-ring.md)) |
 | Accelerometer | MMA8452 | I2C device name, input events |
 | IR receiver | Rockchip PWM remote receiver | kernel log |
 | Power | DC 5 V, 2.5 A, barrel jack | FCC test reports |

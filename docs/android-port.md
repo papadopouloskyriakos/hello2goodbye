@@ -30,7 +30,7 @@ Wi-Fi joins a WPA2 network on 2.4 GHz and Bluetooth pairs
 ([logs/2026-12-03-wifi.md](logs/2026-12-03-wifi.md),
 [logs/2026-12-03-bluetooth-pairing.md](logs/2026-12-03-bluetooth-pairing.md)).
 
-Not done yet: a call in any meeting app; Wi-Fi on 5 GHz; HDMI audio heard on a TV; a look at the LED ring; a button press on the IR remote (its key table is in
+Not done yet: a call in any meeting app; HDMI audio heard on a TV; a button press on the IR remote (its key table is in
 place); turning the HELLO over by hand to test the picture turn; hardware H.264 encoding (calls
 encode in software).
 
@@ -74,7 +74,7 @@ not integrated yet.
 | H.264 decoding | works: Codec2 decoder from the Firefly port on the `hantro-vpu` driver | done: 1080p at 44 frames per second ([logs/2026-12-03-video-decode.md](logs/2026-12-03-video-decode.md)); apps decoding to the screen need an SELinux rule for the codec service, added ([logs/2026-12-03-webrtc-loopback.md](logs/2026-12-03-webrtc-loopback.md)) |
 | IR remote, case buttons | `gpio-ir-recv` with the stock key table as kernel map `rc-hello` (patch 0007); both case buttons in `gpio-keys` | the power button puts Android in standby (display and HDMI off, system running); pressing the buttons by hand remains |
 | Accelerometer (MMA8452) | `mma8452` IIO driver | done for the camera: `hello-camerad` reads it and the camera HAL turns the picture when the HELLO hangs upside down (AOSP patch 0003) |
-| LED ring (SN3731) | no mainline driver; power on GPIO7_B1 | done as a camera-in-use light: `hello-camerad` drives it over I2C |
+| LED ring (SN3731, 24 RGB LEDs) | no mainline driver; power on GPIO7_B1 | done as a camera-in-use light in white: `hello-camerad` drives it over I2C |
 | Bootloader | the stock one cannot start a mainline kernel with its device tree | done: mainline U-Boot installed on the eMMC |
 | SELinux | Android 17 labels shared memory with the `memfd_file` class, a Linux 6.19 feature | done: patch 0008 and the device policy; enforcing from boot |
 

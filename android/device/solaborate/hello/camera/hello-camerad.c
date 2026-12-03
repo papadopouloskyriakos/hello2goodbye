@@ -1246,13 +1246,29 @@ static void set_prop(const char *name, const char *v)
 
 /*
  * LED ring: SN3731 (the IS31FL3731's register map) on I2C1 at 0x74, powered through GPIO7_B1
- * (device tree). Frame 0 has all 144 positions on at LED_PWM; lighting and darkening the ring is
- * then only the shutdown register. Which positions carry LEDs, and their colours, is not known.
+ * (device tree). The ring has 24 RGB LEDs on 72 of the chip's 144 channels. LED_CHANNELS lists
+ * the PWM register of each LED's red, green and blue channel, in ring order; it is the table the
+ * stock kernel's driver (led_sn3731, /dev/leds_3731) used to place the stock app's RGB bytes
+ * (decoded 2026-12-03 from the stock kernel image). Frame 0 holds the colour; lighting and
+ * darkening the ring is then only the shutdown register.
+ *
+ * LED_WHITE: neutral white as seen by eye on this unit (with equal levels the ring looks green,
+ * at 255/150/210 orange-pink). The current per LED is fixed on the board and the chip lights its
+ * nine rows in turn, so this is close to the brightest the ring gets.
  */
 #define LED_I2C "/dev/i2c-1"
 #define LED_ADDR 0x74
-#define LED_PWM 64
 #define LED_OFF_MS 1500		/* dark this long after the last frame */
+
+static const uint8_t LED_CHANNELS[24][3] = {
+	{ 0x26, 0x36, 0x46 }, { 0x27, 0x37, 0x47 }, { 0x28, 0x38, 0x48 }, { 0x29, 0x39, 0x49 },
+	{ 0x2a, 0x3a, 0x4a }, { 0x2b, 0x3b, 0x4b }, { 0xa4, 0x94, 0x84 }, { 0xa5, 0x95, 0x85 },
+	{ 0xa6, 0x96, 0x86 }, { 0xa7, 0x97, 0x87 }, { 0xa8, 0x98, 0x88 }, { 0xa9, 0x99, 0x89 },
+	{ 0x2e, 0x3e, 0x4e }, { 0x2f, 0x3f, 0x4f }, { 0x30, 0x40, 0x50 }, { 0x31, 0x41, 0x51 },
+	{ 0x32, 0x42, 0x52 }, { 0x33, 0x43, 0x53 }, { 0xac, 0x9c, 0x8c }, { 0xad, 0x9d, 0x8d },
+	{ 0xae, 0x9e, 0x8e }, { 0xaf, 0x9f, 0x8f }, { 0xb0, 0xa0, 0x90 }, { 0xb1, 0xa1, 0x91 },
+};
+static const uint8_t LED_WHITE[3] = { 230, 200, 255 };
 
 static int led_fd = -1, led_lit;
 
@@ -1271,6 +1287,7 @@ static int led_reg(uint8_t reg, uint8_t val)
 static void led_init(void)
 {
 	uint8_t buf[1 + 144];
+	int i, c;
 
 	led_fd = open(LED_I2C, O_RDWR | O_CLOEXEC);
 	if (led_fd < 0 || ioctl(led_fd, I2C_SLAVE, LED_ADDR) < 0)
@@ -1291,7 +1308,10 @@ static void led_init(void)
 	if (led_write(buf, 19))
 		goto fail;
 	buf[0] = 0x24;
-	memset(buf + 1, LED_PWM, 144);
+	memset(buf + 1, 0, 144);
+	for (i = 0; i < 24; i++)
+		for (c = 0; c < 3; c++)
+			buf[1 + LED_CHANNELS[i][c] - 0x24] = LED_WHITE[c];
 	if (led_write(buf, 145) || led_reg(0xfd, 0x0b))
 		goto fail;
 	logmsg("LED ring ready (lit while the camera streams)");
