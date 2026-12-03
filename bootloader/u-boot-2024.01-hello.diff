@@ -343,6 +343,20 @@ diff -ruN a/common/spl/spl_mmc.c b/common/spl/spl_mmc.c
  		err = mmc_load_image_raw_sector(spl_image, bootdev, mmc,
  				raw_sect + spl_mmc_raw_uboot_offset(part));
  		if (!err)
+diff -ruN a/drivers/misc/Makefile b/drivers/misc/Makefile
+--- a/drivers/misc/Makefile
++++ b/drivers/misc/Makefile
+@@ -67,7 +67,9 @@
+ obj-$(CONFIG_QFW_MMIO) += qfw_mmio.o
+ obj-$(CONFIG_SANDBOX) += qfw_sandbox.o
+ endif
+-obj-$(CONFIG_ROCKCHIP_EFUSE) += rockchip-efuse.o
++# HELLO: U-Boot proper only (misc_init_r reads the CPU ID). The TPL and SPL cannot link it
++# (no dev_read_addr_ptr there) and do not need it.
++obj-$(CONFIG_$(SPL_TPL_)ROCKCHIP_EFUSE) += rockchip-efuse.o
+ obj-$(CONFIG_ROCKCHIP_OTP) += rockchip-otp.o
+ obj-$(CONFIG_$(SPL_TPL_)ROCKCHIP_IODOMAIN) += rockchip-io-domain.o
+ obj-$(CONFIG_SANDBOX) += syscon_sandbox.o misc_sandbox.o
 diff -ruN a/drivers/usb/gadget/f_mass_storage.c b/drivers/usb/gadget/f_mass_storage.c
 --- a/drivers/usb/gadget/f_mass_storage.c
 +++ b/drivers/usb/gadget/f_mass_storage.c
