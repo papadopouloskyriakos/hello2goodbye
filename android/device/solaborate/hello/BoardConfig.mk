@@ -38,8 +38,10 @@ BOARD_MKBOOTIMG_ARGS += --header_version $(BOARD_BOOT_HEADER_VERSION)
 BOARD_MKBOOTIMG_ARGS += --kernel_offset $(BOARD_KERNEL_OFFSET)
 BOARD_MKBOOTIMG_ARGS += --ramdisk_offset $(BOARD_RAMDISK_OFFSET)
 BOARD_MKBOOTIMG_ARGS += --dtb_offset $(BOARD_DTB_OFFSET)
+# Only for boot.img, which the HELLO does not boot: the command line in use is the APPEND line of
+# extlinux.conf, written by android/write-emmc.sh.
 BOARD_KERNEL_CMDLINE := console=ttyS2,115200n8 console=tty1
-BOARD_KERNEL_CMDLINE += androidboot.hardware=hello androidboot.selinux=permissive
+BOARD_KERNEL_CMDLINE += androidboot.hardware=hello
 BOARD_KERNEL_CMDLINE += androidboot.verifiedbootstate=orange androidboot.flash.locked=0
 BOARD_KERNEL_CMDLINE += firmware_class.path=/vendor/firmware
 # ISP main path behaves like a webcam for the camera service (kernel/patches/0002)

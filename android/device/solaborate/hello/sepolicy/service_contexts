@@ -2,3 +2,7 @@
 # AOSP labels only the internal/0 and virtual/0 camera provider instances
 # (source.android.com/docs/core/camera/external-usb-cameras).
 android.hardware.camera.provider.ICameraProvider/external/0 u:object_r:hal_camera_service:s0
+# The minigbm mapper (stable-C, looked up as "mapper/minigbm"; as on Cuttlefish and Dragonboard).
+mapper/minigbm u:object_r:hal_graphics_mapper_service:s0
+# The non-secure gatekeeper also serves the shared secret (as on Cuttlefish).
+android.hardware.security.sharedsecret.ISharedSecret/gatekeeper u:object_r:hal_gatekeeper_service:s0

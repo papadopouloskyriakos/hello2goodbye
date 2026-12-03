@@ -8,7 +8,6 @@ on early-init
     setprop debug.sf.earlyGl.app.duration 16666667
     setprop media.c2.hal.selection aidl
     setprop debug.stagefright.ccodec 4
-    setprop sys.use_memfd true
     setprop sys.usb.controller ff580000.usb
 
 on init

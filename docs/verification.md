@@ -23,6 +23,7 @@ a reboot, not a power cycle. Details and command output in `docs/logs/2026-12-03
 | IR remote | **Partial** | Receiver on GPIO7_A0 decodes NEC with the HELLO remote's stock key table (kernel map `rc-hello`, patch 0007); Android loads the key layout. No button pressed yet. The power button is left unmapped until standby and wake-up have been tested |
 | LED ring | **Not tested** | |
 | Zoom Workplace 7.2.5 | **Partial** | Installs as a 32-bit app (`armeabi-v7a`) and opens in its tablet layout, landscape; no call made yet |
+| SELinux enforcing | **Pass** | Enforcing from boot (no `androidboot.selinux` argument). Settings, a Camera app recording with sound, a Wi-Fi scan, Bluetooth discovery, Zoom's start and an adb root shell work, with no denial while they ran. Denials left at boot are in AOSP's own domains ([logs/2026-12-03-selinux.md](logs/2026-12-03-selinux.md)) |
 
 ## Image: mainline Linux 6.18.60 test kernel, started from RAM (no Android yet)
 

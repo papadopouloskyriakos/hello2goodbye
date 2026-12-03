@@ -87,13 +87,32 @@ a card written by `write-sd-card.sh` is booted instead of the eMMC.
 Verified 2026-12-03 (used for every change since the install).
 
 1. Bring the HELLO into the chip's USB mode (mask ROM), either by holding RES while powering it
-   on, or from running Android 17 as root:
-   `adb root; adb shell "devmem 0xff730094 4 0xef08a53c; reboot hello-maskrom"`.
+   on, or from running Android 17: `adb reboot maskrom` (device tree from 2026-12-03 on; with
+   an older one, as root: `adb shell "devmem 0xff730094 4 0xef08a53c; reboot hello-maskrom"`).
 2. `rkdeveloptool db bootloader/out-emmc-reader/hello-ram-uboot-loader.bin`: the eMMC appears as
    a USB disk.
 3. `sudo android/update-emmc-partitions.sh /dev/sdX system=<image> vendor=<image> boot/boot/zImage=<file> ...`
    writes only the named partitions or boot files, and reads each back. userdata is kept.
 4. Eject the disk; the HELLO boots the updated system.
+
+### Trying a boot configuration
+
+Verified 2026-12-03 (the fallback path with a deliberately unconfirmed trial boot).
+
+For a change that might leave Android without a working adb (kernel command line, kernel, device
+tree), boot it as a trial first:
+
+1. Add `androidboot.hello.trial=1` to the `APPEND` line of the new `extlinux.conf` (and keep
+   `androidboot.init_fatal_reboot_target=maskrom`), and write it as
+   `boot/extlinux/extlinux.conf` as above. Keep the old file.
+2. When Android is up, confirm within 7 minutes of the start of the boot:
+   `adb root; adb shell setprop vendor.hello.trial_ok 1`.
+3. Without that confirmation `hello-bootwatch` restarts the HELLO into mask ROM
+   (`reboot,maskrom`), and so does init on a fatal error. Write the old `extlinux.conf` back as
+   in "Updating an installed system", steps 2 to 4.
+
+A confirmed trial still has the trial flag in its configuration: write the final file without
+it, otherwise every later boot waits for a confirmation and ends in mask ROM.
 
 ### Ways back
 

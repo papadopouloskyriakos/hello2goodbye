@@ -64,6 +64,9 @@ part(){ local n; n=$(lsblk -nro NAME,PARTLABEL "$dev" | awk -v l="$1" '$2==l{pri
 mkfs.vfat -F 32 -n HELLOBOOT "$(part boot)" >/dev/null
 t=$(mktemp -d); mount "$(part boot)" "$t"; mkdir -p "$t/boot" "$t/extlinux"
 cp "${HELLO_KERNEL:-$prod/kernel}" "$t/boot/zImage"; cp "$prod/ramdisk.img" "$t/boot/ramdisk.img"; cp "$dtb" "$t/boot/rk3288-hello.dtb"
+# SELinux: enforcing (verified 2026-12-03 on the eMMC); HELLO_SELINUX=permissive for debugging.
+# On a fatal init error, and on a trial boot that is not confirmed, the HELLO restarts into mask ROM
+# (docs/flashing.md, "Trying a boot configuration").
 cat > "$t/extlinux/extlinux.conf" <<CONF
 DEFAULT android
 TIMEOUT 30
@@ -72,7 +75,7 @@ LABEL android
     LINUX /boot/zImage
     INITRD /boot/ramdisk.img
     FDT /boot/rk3288-hello.dtb
-    APPEND console=ttyS2,115200n8 console=tty1 loglevel=4 androidboot.hardware=hello androidboot.boot_devices=ff0f0000.mmc androidboot.selinux=permissive androidboot.verifiedbootstate=orange androidboot.flash.locked=0 androidboot.serialno=\${serial#} firmware_class.path=/vendor/firmware rockchip_isp1.webcam_mode=1 androidboot.init_fatal_reboot_target=loader log_buf_len=4M ${HELLO_EXTRA_ARGS:-} \${hello_kernel_debug}
+    APPEND console=ttyS2,115200n8 console=tty1 loglevel=4 androidboot.hardware=hello androidboot.boot_devices=ff0f0000.mmc androidboot.selinux=${HELLO_SELINUX:-enforcing} androidboot.verifiedbootstate=orange androidboot.flash.locked=0 androidboot.serialno=\${serial#} firmware_class.path=/vendor/firmware rockchip_isp1.webcam_mode=1 androidboot.init_fatal_reboot_target=maskrom log_buf_len=4M ${HELLO_EXTRA_ARGS:-} \${hello_kernel_debug}
 CONF
 sync; umount "$t"; rmdir "$t"
 for p in system system_ext product vendor; do

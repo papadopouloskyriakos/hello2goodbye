@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: Apache-2.0
+# GPU (Panfrost) and the display's DRM device: libdrm reads their uevent files to identify them,
+# in every process that draws.
+genfscon sysfs /devices/platform/ffa30000.gpu                   u:object_r:sysfs_gpu:s0
+genfscon sysfs /devices/platform/display-subsystem/uevent       u:object_r:sysfs_gpu:s0
+
+# Wakeup sources, read by system_suspend. USB: the host port has one port, so the path does not
+# depend on the device plugged in.
+genfscon sysfs /devices/platform/ff180000.serial/ff180000.serial:0/ff180000.serial:0.0/serial0/serial0-0/wakeup u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/ff540000.usb/usb1/1-1/wakeup   u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/ff650000.i2c/i2c-0/0-0051/wakeup u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/ff650000.i2c/i2c-0/0-0051/rtc/rtc0/alarmtimer.0.auto/wakeup u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/gpio-keys/wakeup               u:object_r:sysfs_wakeup:s0
+
+# Video device names: the external camera HAL reads them to tell the ISP from the video codec.
+genfscon sysfs /devices/platform/ff910000.isp/video4linux       u:object_r:sysfs_hello_v4l:s0
+genfscon sysfs /devices/platform/ff9a0000.video-codec/video4linux u:object_r:sysfs_hello_v4l:s0
+genfscon sysfs /devices/platform/ff150000.i2c/i2c-3/3-001a/video4linux u:object_r:sysfs_hello_v4l:s0
+
+# eMMC (ff0f0000) and microSD (ff0c0000) block devices: init sets the eMMC's discard size
+# (init.rc); vold may read and write this type. The hosts are numbered mmc0/mmc1 in probe order,
+# which changes between boots, so the labels stop at mmc_host.
+genfscon sysfs /devices/platform/ff0f0000.mmc/mmc_host          u:object_r:sysfs_devices_block:s0
+genfscon sysfs /devices/platform/ff0c0000.mmc/mmc_host          u:object_r:sysfs_devices_block:s0
+
+# Devices on the USB host port: the input reader reads a keyboard's HID country code.
+genfscon sysfs /devices/platform/ff540000.usb/usb1              u:object_r:sysfs_usb:s0

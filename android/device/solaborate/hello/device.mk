@@ -32,9 +32,12 @@ PRODUCT_COPY_FILES += \
 PRODUCT_VENDOR_PROPERTIES += \
     ro.zygote=zygote32 \
     ro.sf.lcd_density=240 \
-    persist.sys.usb.config=adb \
     ro.com.android.dataroaming=false \
     ro.config.batteryless=true
+
+# adb on the USB port by default: the build adds persist.sys.usb.config=adb to the system
+# build.prop of debuggable builds by itself. (Set from the vendor build.prop it was denied:
+# vendor_init may not set system properties.)
 
 PRODUCT_PACKAGES += \
     android.hardware.health-service.example \
@@ -83,6 +86,11 @@ PRODUCT_COPY_FILES += \
 PRODUCT_PRODUCT_PROPERTIES += \
     bluetooth.profile.gatt.enabled=true \
     bluetooth.profile.hid.host.enabled=true
+
+# Shared memory through memfd: the mainline kernel has no ashmem. From the product build.prop,
+# which init applies with its own rights (vendor_init may not set it; from init.hello.rc it was
+# denied).
+PRODUCT_PRODUCT_PROPERTIES += sys.use_memfd=true
 
 # Codec2 service with FFmpeg and the RK3288 hardware decoder (from the Firefly port)
 PRODUCT_PACKAGES += \

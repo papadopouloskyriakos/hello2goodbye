@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: Apache-2.0
+# Rules for AOSP and Firefly-port domains on the HELLO, from the denials logged in permissive mode
+# (2026-12-03). Each block names what needed it.
+
+# Video device names in sysfs (genfs_contexts), read when cameras are enumerated.
+type sysfs_hello_v4l, sysfs_type, fs_type;
+r_dir_file(hal_camera_default, sysfs_hello_v4l)
+r_dir_file(hello_camerad, sysfs_hello_v4l)
+
+# GPU sysfs (genfs_contexts): system services get it through gpu_sphal_domain; apps draw with the
+# same libraries (libdrm in Mesa and minigbm reads the device's uevent file).
+r_dir_file({ appdomain -isolated_app_all }, sysfs_gpu)
+
+# Shared memory. The kernel has no ashmem, so libcutils uses memfd (sys.use_memfd). AOSP's
+# policy writes its rules for memfds with the memfd_file class (572 references), which the
+# kernel uses only when the policy declares this capability (kernel patch 0008, from Linux
+# 6.19). Without it a memfd is a plain tmpfs file at level s0: none of those rules apply, and
+# apps, which run with their own MLS categories, cannot write memfds they are given.
+policycap memfd_class;
+
+# Graphics composer (drm_hwcomposer): display hotplug uevents, and buffers from the allocator.
+allow hal_graphics_composer_default self:netlink_kobject_uevent_socket create_socket_perms_no_ioctl;
+hal_client_domain(hal_graphics_composer_default, hal_graphics_allocator)
+# It looks for /sys/class/backlight; an HDMI output has none.
+dontaudit hal_graphics_composer_default sysfs:dir r_dir_perms;
+
+# External camera HAL: allocates its own buffers.
+hal_client_domain(hal_camera_default, hal_graphics_allocator)
+
+# Non-secure KeyMint reads ro.serialno for device ID attestation.
+get_prop(hal_keymint_default, serialno_prop)
+
+# Wi-Fi HAL: routing netlink, and its driver/firmware version properties.
+allow hal_wifi_default self:netlink_route_socket { create_socket_perms_no_ioctl nlmsg_read };
+vendor_internal_prop(vendor_hello_wifi_version_prop)
+set_prop(hal_wifi_default, vendor_hello_wifi_version_prop)
+
+# The Firefly port's composer setting comes from the vendor build.prop, which init applies with
+# vendor_init's rights.
+set_prop(vendor_init, vendor_firefly_graphics_prop)
+
+# The kernel's own devtmpfs instance (not /dev, which is init's tmpfs) gets nodes for loop and
+# device-mapper devices; nothing uses that instance.
+dontaudit kernel device:dir { add_name remove_name write };
+dontaudit kernel device:blk_file { create setattr unlink };
+
+# Build properties (property_contexts): build metadata, readable by every process like the
+# platform's own build properties; set by init from the vendor build.prop.
+vendor_public_prop(vendor_hello_build_prop)
+get_prop(domain, vendor_hello_build_prop)
+set_prop(vendor_init, vendor_hello_build_prop)
+
+# Graphics debug options (property_contexts), looked up by Mesa and minigbm in every process
+# that draws.
+vendor_public_prop(vendor_hello_graphics_debug_prop)
+get_prop(domain, vendor_hello_graphics_debug_prop)
+
+# The non-secure gatekeeper also serves the shared secret, which keystore uses (as on
+# Cuttlefish).
+hal_client_domain(keystore, hal_gatekeeper)
+
+# Block device sysfs (genfs_contexts): init.rc sets the eMMC's discard size.
+allow init sysfs_devices_block:file w_file_perms;
+
+# init's subcontext asks for EPOLLWAKEUP; without the capability the kernel ignores the flag.
+dontaudit vendor_init self:capability2 block_suspend;

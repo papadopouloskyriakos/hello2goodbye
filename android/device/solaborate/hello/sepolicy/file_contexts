@@ -4,3 +4,23 @@
 /vendor/bin/hello-bootwatch  u:object_r:hello_bootwatch_exec:s0
 /vendor/bin/hello-diag\.sh    u:object_r:hello_diag_exec:s0
 /vendor/bin/hello-audio-route  u:object_r:hello_audio_route_exec:s0
+
+# Graphics: the mapper (mapper.minigbm.so) and Mesa are same-process HALs, loaded into system
+# processes and apps; these libraries are their remaining dependencies in /vendor/lib (the others
+# are labeled by AOSP or the Firefly port).
+/vendor/lib/libdrm\.so                                    u:object_r:same_process_hal_file:s0
+/vendor/lib/libui\.so                                     u:object_r:same_process_hal_file:s0
+/vendor/lib/libaconfig_storage_read_api_cc\.so            u:object_r:same_process_hal_file:s0
+/vendor/lib/android\.hardware\.graphics\.allocator@[234]\.0\.so u:object_r:same_process_hal_file:s0
+
+# eMMC partitions (named by ueventd from the partition table).
+/dev/block/by-name/boot          u:object_r:boot_block_device:s0
+/dev/block/by-name/system        u:object_r:system_block_device:s0
+/dev/block/by-name/system_ext    u:object_r:system_block_device:s0
+/dev/block/by-name/product       u:object_r:system_block_device:s0
+/dev/block/by-name/vendor        u:object_r:system_block_device:s0
+/dev/block/by-name/metadata      u:object_r:metadata_block_device:s0
+/dev/block/by-name/userdata      u:object_r:userdata_block_device:s0
+
+# The default Bluetooth HAL switches the adapter with rfkill.
+/dev/rfkill                      u:object_r:bt_device:s0

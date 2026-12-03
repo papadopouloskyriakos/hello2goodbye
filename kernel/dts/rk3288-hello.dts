@@ -191,6 +191,18 @@
 };
 
 /*
+ * "reboot maskrom": the boot ROM's USB download mode (mask ROM), from which a computer can load a
+ * loader and repair the eMMC. The boot ROM enters it at reset when this value is in PMU_SYS_REG0
+ * (BOOT_BROM_DOWNLOAD; the binding header of this kernel has no name for it). Used by init on a
+ * fatal error (androidboot.init_fatal_reboot_target) and by hello-bootwatch for trial boots.
+ */
+&pmu {
+	reboot-mode {
+		mode-maskrom = <0xef08a53c>;
+	};
+};
+
+/*
  * IR receiver sits on the PWM0 pin, used here as a plain GPIO. The HELLO's own remote (NEC,
  * address 0x08) is decoded with the stock key table (patch 0007).
  */

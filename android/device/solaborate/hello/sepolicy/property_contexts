@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+# Build properties that Android 17 writes to the vendor build.prop but AOSP's property_contexts
+# does not list yet; they fell back to vendor_default_prop, which system processes may not read.
+# (A vendor property_contexts may only use vendor_ types, so not build_vendor_prop.)
+ro.vendor.build.uuid                    u:object_r:vendor_hello_build_prop:s0 exact string
+ro.vendor.build.version.sdk_full        u:object_r:vendor_hello_build_prop:s0 exact string
+ro.odm.build.                           u:object_r:vendor_hello_build_prop:s0 prefix
+ro.odm.product.cpu.                     u:object_r:vendor_hello_build_prop:s0 prefix
+
+# Set by the Wi-Fi HAL.
+vendor.wlan.driver.version              u:object_r:vendor_hello_wifi_version_prop:s0 exact string
+vendor.wlan.firmware.version            u:object_r:vendor_hello_wifi_version_prop:s0 exact string
+
+# Debug options looked up by the graphics libraries in every process that draws (Mesa:
+# vendor.mesa.*, minigbm: vendor.minigbm.debug). Not set on the HELLO; under the catch-all
+# vendor_default_prop each lookup was denied.
+vendor.mesa.                            u:object_r:vendor_hello_graphics_debug_prop:s0 prefix
+vendor.minigbm.                         u:object_r:vendor_hello_graphics_debug_prop:s0 prefix
+
+# Trial boots (hello-bootwatch): the flag from the kernel command line and the confirmation from
+# the computer that started the boot.
+ro.boot.hello.trial                     u:object_r:vendor_hello_trial_prop:s0 exact bool
+vendor.hello.trial_ok                   u:object_r:vendor_hello_trial_prop:s0 exact bool

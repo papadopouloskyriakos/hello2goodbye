@@ -14,6 +14,12 @@ type hello_bootwatch_exec, exec_type, vendor_file_type, file_type;
 init_daemon_domain(hello_bootwatch)
 set_prop(hello_bootwatch, powerctl_prop)
 get_prop(hello_bootwatch, boot_status_prop)
+# Trial boots (property_contexts): the flag from the kernel command line and the confirmation
+# that the computer sets over adb (as root, in the permissive su domain of debug builds).
+vendor_internal_prop(vendor_hello_trial_prop)
+get_prop(hello_bootwatch, vendor_hello_trial_prop)
+# Looks for /data/vendor/hello/keep-running.
+allow hello_bootwatch { system_data_file vendor_data_file }:dir search;
 
 # Debug-build flight recorder (bootwatch/hello-diag.sh). The device runs SELinux permissive
 # during bring-up; denials are logged, so the needed rules can be written from them later.
@@ -27,3 +33,6 @@ dontaudit hello_diag domain:dir search;
 # Its "getprop" reads every property area. Permissive mode logs one denial per property type,
 # 245 distinct records in the first round after a boot (2026-12-03). Also no information.
 dontaudit hello_diag property_type:file { getattr open map read };
+# It reads logs, kernel state, configfs and debugfs and writes its own files: in debug builds it
+# stays permissive rather than getting rights to all of that.
+userdebug_or_eng(`permissive hello_diag;')

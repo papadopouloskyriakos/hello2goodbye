@@ -18,11 +18,13 @@ results per component). Working after boot, with no manual steps:
 - Ethernet with a fixed MAC address, a serial number (both derived from the SoC's eFuse by
   U-Boot), Wi-Fi and Bluetooth up at boot.
 - Zoom installs as a 32-bit app and opens in its tablet layout.
+- SELinux enforcing from boot. Android 17's policy expects the kernel to label shared memory
+  (`memfd`) itself, which arrived in Linux 6.19; kernel patch 0008 brings that change to 6.18
+  ([logs/2026-12-03-selinux.md](logs/2026-12-03-selinux.md)).
 
 Not done yet: a call in any meeting app; Wi-Fi association and Bluetooth pairing; HDMI audio heard
 on a TV; the accelerometer and LED ring; a button press on the IR remote (its key table is in
-place); SELinux in enforcing mode (it runs permissive); hardware H.264 encoding (calls encode in
-software).
+place); hardware H.264 encoding (calls encode in software).
 
 The board turns out to be a close relative of the Firefly-RK3288 reference design: the same
 ACT8846 and SYR827/SYR828 power chips and the same Ethernet wiring. The device tree
@@ -63,6 +65,7 @@ Neither has been tested by this project yet.
 | IR remote | `gpio-ir-recv` with the stock key table as kernel map `rc-hello` (patch 0007) | button test; power button and standby |
 | LED ring, accelerometer | drivers exist for the chip families | low priority |
 | Bootloader | the stock one cannot start a mainline kernel with its device tree | done: mainline U-Boot installed on the eMMC |
+| SELinux | Android 17 labels shared memory with the `memfd_file` class, a Linux 6.19 feature | done: patch 0008 and the device policy; enforcing from boot |
 
 ## Build profile
 

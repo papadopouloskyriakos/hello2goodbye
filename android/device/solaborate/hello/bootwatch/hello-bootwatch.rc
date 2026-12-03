@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-# Restart the board if Android does not finish booting (see hello-bootwatch.c).
-service vendor.hello-bootwatch /vendor/bin/hello-bootwatch 900
+# Restart the board if Android does not finish booting; trial boots must be confirmed within
+# 7 minutes (see hello-bootwatch.c).
+service vendor.hello-bootwatch /vendor/bin/hello-bootwatch 900 420
     user root
     group root
     oneshot
