@@ -103,6 +103,44 @@ if ! has ffmpeg; then
     done_ ffmpeg
 fi
 
+# Our patches to AOSP (aosp-patches/<project>-NNNN-*.patch), in name order. They go on top of the
+# port's own patches (connectivity-0001 needs the port's ARM32 BPF patch), so after its last install.
+aosp_project() {
+    case $1 in
+    connectivity-*) echo packages/modules/Connectivity ;;
+    drm_hwcomposer-*) echo external/drm_hwcomposer ;;
+    frameworks-base-*) echo frameworks/base ;;
+    hardware-interfaces-*) echo hardware/interfaces ;;
+    wpa_supplicant-*) echo external/wpa_supplicant_8 ;;
+    *) return 1 ;;
+    esac
+}
+if ! has aosp-patches; then
+    stage "HELLO patches to AOSP"
+    projects=$(for p in "$here"/aosp-patches/*.patch; do
+        aosp_project "$(basename "$p")" || { echo "No AOSP project known for $(basename "$p")" >&2; exit 1; }
+    done | sort -u) || exit 1
+    for d in $projects; do
+        series=()
+        for p in "$here"/aosp-patches/*.patch; do
+            [ "$(aosp_project "$(basename "$p")")" = "$d" ] && series+=("$p")
+        done
+        # A project's patches are one series, applied in order. A later patch may change lines of an
+        # earlier one, so the series counts as applied when its last patch can be reversed.
+        if git -C "$A/$d" apply --check "${series[0]}" 2>/dev/null; then
+            for p in "${series[@]}"; do
+                git -C "$A/$d" apply "$p"
+                echo "applied $(basename "$p") to $d"
+            done
+        elif git -C "$A/$d" apply --reverse --check "${series[-1]}" 2>/dev/null; then
+            echo "already in $d: ${#series[@]} patch(es)"
+        else
+            echo "The patches for $d do not apply"; exit 1
+        fi
+    done
+    done_ aosp-patches
+fi
+
 stage "HELLO device configuration"
 mkdir -p "$A/device/solaborate"
 rsync -a --delete --exclude prebuilts "$here/device/solaborate/hello/" "$A/device/solaborate/hello/"
