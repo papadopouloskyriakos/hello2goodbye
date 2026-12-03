@@ -58,12 +58,23 @@ name=userdata, type=$L
 TABLE
 partprobe "$dev"; sleep 2
 fi
+# The boot partition's GPT UUID names the boot disk for Android's first-stage init
+# (androidboot.boot_part_uuid): only partitions on that disk count. With androidboot.boot_devices
+# alone, another disk with the same partition names (the eMMC and a microSD card with this system)
+# can satisfy init's wait if it is detected first; init then fails to mount and reboots. Lower
+# case: init compares it with the kernel's PARTUUID as a string.
+boot_uuid=$(sfdisk --part-uuid "$dev" 1 | tr 'A-F' 'a-f')
+[ ${#boot_uuid} = 36 ] || { echo "could not read the boot partition's UUID" >&2; exit 1; }
 
 mkfs.vfat -F 32 -n HELLOBOOT "$(part boot)" >/dev/null
 t=$(mktemp -d); mount "$(part boot)" "$t"; mkdir -p "$t/boot" "$t/extlinux"
 cp "${HELLO_KERNEL:-$prod/kernel}" "$t/boot/zImage"; cp "$prod/ramdisk.img" "$t/boot/ramdisk.img"; cp "$dtb" "$t/boot/rk3288-hello.dtb"
 # SELinux: permissive by default on the card, which is the rescue medium; enforcing
 # (HELLO_SELINUX=enforcing) is verified on the eMMC only.
+# Keyboards: the kernel's text console (tty1) is on HDMI and every keyboard types into it. Debug
+# builds run a shell on Android's console, so it goes to the unwired serial port
+# (androidboot.console=ttyS2), and Ctrl+Alt+Del is passed to init (which ignores it) instead of
+# resetting the board at once (sysctl.kernel.ctrl-alt-del=0).
 # On a fatal init error, and on a trial boot that is not confirmed, the HELLO restarts into mask ROM
 # (docs/flashing.md, "Trying a boot configuration").
 cat > "$t/extlinux/extlinux.conf" <<CONF
@@ -74,7 +85,7 @@ LABEL android
     LINUX /boot/zImage
     INITRD /boot/ramdisk.img
     FDT /boot/rk3288-hello.dtb
-    APPEND console=ttyS2,115200n8 console=tty1 loglevel=4 androidboot.hardware=hello androidboot.boot_devices=ff0c0000.mmc androidboot.selinux=${HELLO_SELINUX:-permissive} androidboot.verifiedbootstate=orange androidboot.flash.locked=0 androidboot.serialno=\${serial#} firmware_class.path=/vendor/firmware rockchip_isp1.webcam_mode=1 androidboot.init_fatal_reboot_target=maskrom log_buf_len=4M ${HELLO_EXTRA_ARGS:-} \${hello_kernel_debug}
+    APPEND console=ttyS2,115200n8 console=tty1 loglevel=4 androidboot.hardware=hello androidboot.boot_devices=ff0c0000.mmc androidboot.boot_part_uuid=${boot_uuid} androidboot.selinux=${HELLO_SELINUX:-permissive} androidboot.verifiedbootstate=orange androidboot.flash.locked=0 androidboot.serialno=\${serial#} firmware_class.path=/vendor/firmware rockchip_isp1.webcam_mode=1 androidboot.init_fatal_reboot_target=maskrom androidboot.console=ttyS2 sysctl.kernel.ctrl-alt-del=0 log_buf_len=4M ${HELLO_EXTRA_ARGS:-} \${hello_kernel_debug}
 CONF
 sync; umount "$t"; rmdir "$t"
 # full mode writes every system image; quick mode only those named in HELLO_IMAGES

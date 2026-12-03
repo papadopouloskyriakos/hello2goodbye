@@ -7,7 +7,7 @@ a reboot, not a power cycle. Details and command output in `docs/logs/2026-12-03
 
 | Component | Result | Evidence |
 |---|---|---|
-| Boot | **Pass** | Boot ROM -> Rockchip DDR blob + our SPL -> U-Boot -> Android 17 from the eMMC; `sys.boot_completed=1` 108 s after the reset (two update cycles) |
+| Boot | **Pass** | Boot ROM -> Rockchip DDR blob + our SPL -> U-Boot -> Android 17 from the eMMC; `sys.boot_completed=1` 55-56 s after a reboot, 5 of 5 reboots with one kernel start each. The boot disk is named by partition UUID: before that, 9 of 10 boots without the author's debug settings restarted ([logs/2026-12-03-boot-race.md](logs/2026-12-03-boot-race.md)) |
 | CPU under load | **Pass** | Four cores busy for 5 minutes: 1.608 GHz for the first 140 s, then the thermal governor held the CPU at 68-71 C (trip point 70 C) at 1.2-1.512 GHz; no resets, no kernel errors. After a reboot, not yet after a power cycle |
 | Serial number | **Pass** | From the SoC's eFuse CPU ID via U-Boot: device tree `/serial-number`, `ro.serialno`, adb serial |
 | HDMI video | **Pass** | 1920x1080 on a DELL E2414H through the kernel display driver and drm_hwcomposer |
@@ -24,6 +24,7 @@ a reboot, not a power cycle. Details and command output in `docs/logs/2026-12-03
 | LED ring | **Partial** | SN3731 powered (GPIO7_B1 low) and lit by `hello-camerad` while the camera streams, dark 1.5 s after; register state checked, and in a dark room the ring blinking during a recording modulated the picture's brightness. Not seen by a person: colours and the populated positions are unknown ([logs/2026-12-03-led-ring.md](logs/2026-12-03-led-ring.md)) |
 | Case buttons | **Partial** | Power key (GPIO0_A5, POWER) and the stock tree's second button (GPIO7_B2, F13) in `gpio-keys`; both read "not pressed" at rest. Not pressed by hand; where the second button sits is unknown |
 | Standby | **Pass** | POWER puts Android to sleep and turns the HDMI output off (`dpms Off`); the system does not suspend (a kernel wakelock until suspend is tested), adb keeps working, a wake key restores the 1080p picture. Injected key presses |
+| Keyboards | **Pass** | Keys typed on a keyboard no longer reach a shell on the HDMI text console, and Ctrl+Alt+Del no longer resets the board (injected key presses; [logs/2026-12-03-boot-race.md](logs/2026-12-03-boot-race.md)) |
 | Watchdog | **Pass** | Hardware watchdog (armed by our SPL) is fed by the kernel; when feeding stops it resets the board after 89 s and Android boots again by itself ([logs/2026-12-03-watchdog.md](logs/2026-12-03-watchdog.md)) |
 | Swap | **Pass** | 512 MiB zram swap active at boot under enforcing |
 | Zoom Workplace 7.2.5 | **Partial** | Installs as a 32-bit app (`armeabi-v7a`) and opens in its tablet layout, landscape; no call made yet |
