@@ -173,13 +173,27 @@ static int set_crop(int fd, uint32_t pad, uint32_t w, uint32_t h)
 	return ioctl(fd, VIDIOC_SUBDEV_S_SELECTION, &s);
 }
 
-/* sensor -> ISP -> main path resizer at the sensor's size; returns 0 on success */
+/* open an optional pipeline subdevice; -1 if the kernel does not have it */
+static int open_optional(const char *name)
+{
+	const struct entity *e = find_entity(name);
+
+	return (e && e->dev[0]) ? open(e->dev, O_RDWR | O_CLOEXEC) : -1;
+}
+
+/*
+ * sensor -> CSI receiver -> ISP -> main path resizer at the sensor's size; returns 0 on success.
+ * Starting a stream validates every enabled link the media graph walk reaches, not only the
+ * streaming path: the CSI receiver (rkisp1_csi, Linux 6.4 and later) and the self path resizer,
+ * which the ISP output also feeds, must match the sensor too, or VIDIOC_STREAMON fails with EPIPE
+ * ("link 'rkisp1_isp':2 -> 'rkisp1_resizer_selfpath':0 failed validation", 2026-12-03).
+ */
 static int configure_pipeline(uint32_t *w, uint32_t *h)
 {
 	const struct entity *sen = find_sensor(), *isp = find_entity("rkisp1_isp"),
 			    *rsz = find_entity("rkisp1_resizer_mainpath");
 	struct v4l2_subdev_format sf;
-	int sfd, ifd, rfd, ret = 0;
+	int sfd, ifd, rfd, cfd = -1, spfd = -1, ret = 0;
 
 	if (!sen || !isp || !rsz || !sen->dev[0] || !isp->dev[0] || !rsz->dev[0]) {
 		logmsg("camera pipeline entities not found");
@@ -193,6 +207,8 @@ static int configure_pipeline(uint32_t *w, uint32_t *h)
 		ret = -1;
 		goto out;
 	}
+	cfd = open_optional("rkisp1_csi");
+	spfd = open_optional("rkisp1_resizer_selfpath");
 
 	memset(&sf, 0, sizeof(sf));
 	sf.which = V4L2_SUBDEV_FORMAT_ACTIVE;
@@ -204,6 +220,8 @@ static int configure_pipeline(uint32_t *w, uint32_t *h)
 	*w = sf.format.width;
 	*h = sf.format.height;
 
+	if (cfd >= 0)
+		ret |= set_fmt(cfd, 0, sf.format.code, *w, *h);	/* CSI sink; the source follows */
 	ret |= set_fmt(ifd, 0, sf.format.code, *w, *h);		/* ISP sink: Bayer */
 	ret |= set_crop(ifd, 0, *w, *h);
 	ret |= set_fmt(ifd, 2, MEDIA_BUS_FMT_YUYV8_2X8, *w, *h);	/* ISP source: YUV */
@@ -211,7 +229,13 @@ static int configure_pipeline(uint32_t *w, uint32_t *h)
 	ret |= set_fmt(rfd, 0, MEDIA_BUS_FMT_YUYV8_2X8, *w, *h);	/* resizer sink */
 	ret |= set_crop(rfd, 0, *w, *h);
 	ret |= set_fmt(rfd, 1, MEDIA_BUS_FMT_YUYV8_1_5X8, *w, *h);	/* resizer source: 4:2:0 */
-	logmsg("pipeline %s %ux%u -> ISP -> main path: %s", sen->name, *w, *h, ret ? "FAILED" : "ok");
+	if (spfd >= 0) {						/* self path resizer sink */
+		ret |= set_fmt(spfd, 0, MEDIA_BUS_FMT_YUYV8_2X8, *w, *h);
+		ret |= set_crop(spfd, 0, *w, *h);
+	}
+	logmsg("pipeline %s %ux%u -> %sISP -> main path%s: %s", sen->name, *w, *h,
+	       cfd >= 0 ? "CSI -> " : "", spfd >= 0 ? " (self path matched)" : "",
+	       ret ? "FAILED" : "ok");
 out:
 	if (sfd >= 0)
 		close(sfd);
@@ -219,6 +243,10 @@ out:
 		close(ifd);
 	if (rfd >= 0)
 		close(rfd);
+	if (cfd >= 0)
+		close(cfd);
+	if (spfd >= 0)
+		close(spfd);
 	return ret ? -1 : 0;
 }
 

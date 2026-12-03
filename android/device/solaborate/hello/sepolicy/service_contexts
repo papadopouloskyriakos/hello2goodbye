@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
+# AOSP labels only the internal/0 and virtual/0 camera provider instances
+# (source.android.com/docs/core/camera/external-usb-cameras).
+android.hardware.camera.provider.ICameraProvider/external/0 u:object_r:hal_camera_service:s0
