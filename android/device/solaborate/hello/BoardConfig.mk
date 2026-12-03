@@ -22,7 +22,7 @@ TARGET_BOOTLOADER_BOARD_NAME := solaborate-hello
 TARGET_NO_BOOTLOADER := true
 TARGET_NO_RECOVERY := true
 TARGET_NO_KERNEL := false
-# Built by kernel/build-android-kernel.sh in the hello2goodbye repository.
+# Built by `kernel/build-test-kernel.sh --android` in the hello2goodbye repository.
 TARGET_PREBUILT_KERNEL := $(HELLO_DEVICE_PATH)/prebuilts/zImage
 BOARD_PREBUILT_DTBIMAGE_DIR := $(HELLO_DEVICE_PATH)/prebuilts
 
@@ -82,6 +82,8 @@ WIFI_DRIVER_FW_PATH_PARAM := "/dev/null"
 WIFI_DRIVER_FW_PATH_STA := "/dev/null"
 WIFI_DRIVER_FW_PATH_AP := "/dev/null"
 WIFI_HAL_INTERFACE_COMBINATIONS := {{{STA}, 1}}
+
+BOARD_HAVE_BLUETOOTH := true
 
 DEVICE_MANIFEST_FILE := $(FIREFLY_DEVICE_PATH)/manifest.xml
 DEVICE_MANIFEST_FILE += $(HELLO_DEVICE_PATH)/camera/android.hardware.camera.provider-V1-external-service.xml

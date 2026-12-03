@@ -72,6 +72,17 @@ PRODUCT_COPY_FILES += \
     $(HELLO_DEVICE_PATH)/wifi/wpa_supplicant.conf:$(TARGET_COPY_OUT_VENDOR)/etc/wifi/wpa_supplicant.conf \
     frameworks/native/data/etc/android.hardware.wifi.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.xml
 
+# Bluetooth: AP6356S on UART0 (hci_bcm, patch file brcm/BCM4356A2.hcd), AOSP HAL over the kernel's
+# HCI user channel, as on AOSP's db845c. Profiles default to off; start with LE and HID host
+# (keyboards, air-mice). Audio profiles wait until the Bluetooth audio path is checked.
+PRODUCT_PACKAGES += android.hardware.bluetooth-service.default
+PRODUCT_COPY_FILES += \
+    frameworks/native/data/etc/android.hardware.bluetooth.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.bluetooth.xml \
+    frameworks/native/data/etc/android.hardware.bluetooth_le.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.bluetooth_le.xml
+PRODUCT_PRODUCT_PROPERTIES += \
+    bluetooth.profile.gatt.enabled=true \
+    bluetooth.profile.hid.host.enabled=true
+
 # Codec2 service with FFmpeg and the RK3288 hardware decoder (from the Firefly port)
 PRODUCT_PACKAGES += \
     android.hardware.media.c2-service-firefly \

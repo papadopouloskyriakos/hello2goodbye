@@ -16,3 +16,5 @@
 /dev/ttyS2                     0660 root shell
 /dev/block/zram0               0660 root system
 /sys/devices/platform/ff580000.usb/udc/* soft_connect 0660 system system
+# Bluetooth HAL unblocks the radio through rfkill (user bluetooth)
+/dev/rfkill                    0660 bluetooth bluetooth

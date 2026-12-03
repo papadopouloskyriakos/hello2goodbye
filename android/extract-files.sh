@@ -29,6 +29,13 @@ PRODUCT_COPY_FILES += \
     vendor/solaborate/hello/firmware/brcm/brcmfmac4356-sdio.bin:$(TARGET_COPY_OUT_VENDOR)/firmware/brcm/brcmfmac4356-sdio.bin \
     vendor/solaborate/hello/firmware/brcm/brcmfmac4356-sdio.txt:$(TARGET_COPY_OUT_VENDOR)/firmware/brcm/brcmfmac4356-sdio.txt \
     vendor/solaborate/hello/firmware/brcm/BCM4356A2.hcd:$(TARGET_COPY_OUT_VENDOR)/firmware/brcm/BCM4356A2.hcd
+# The kernel asks for these files before Android has mounted /vendor (brcmfmac and the Bluetooth
+# driver request them without the sysfs fallback that ueventd serves). As AOSP's db845c does, put
+# them in the ramdisk too, where the kernel's own loader finds them in /lib/firmware.
+PRODUCT_COPY_FILES += \
+    vendor/solaborate/hello/firmware/brcm/brcmfmac4356-sdio.bin:$(TARGET_COPY_OUT_RAMDISK)/lib/firmware/brcm/brcmfmac4356-sdio.bin \
+    vendor/solaborate/hello/firmware/brcm/brcmfmac4356-sdio.txt:$(TARGET_COPY_OUT_RAMDISK)/lib/firmware/brcm/brcmfmac4356-sdio.txt \
+    vendor/solaborate/hello/firmware/brcm/BCM4356A2.hcd:$(TARGET_COPY_OUT_RAMDISK)/lib/firmware/brcm/BCM4356A2.hcd
 MK
 if [ -n "${HELLO_ADB_KEY:-}" ]; then
     cp "$HELLO_ADB_KEY" "$dst/adb_keys"
