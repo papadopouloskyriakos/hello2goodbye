@@ -23,9 +23,12 @@ the public FCC filing. "Verified" means seen on that unit on the date given.
 
 There is no speaker (sound goes out over HDMI) and no battery. The lens tilt is manual.
 
-The "array of four microphones" from the marketing is not visible to software: Android sees a
-single mono channel. The board appears to carry a microphone front-end module that combines
-the capsules before the codec; see [wiring.md](wiring.md#audio).
+The "array of four microphones" from the marketing is not visible to Android as such: it sees a
+single mono channel. Between the microphones and the codec sits a Conexant CX2092x-family voice
+DSP (I2C4, address 0x41) that sends its processed signal on; it can be switched to pass one
+unprocessed microphone instead (two inputs found), which is how single microphones can be
+recorded for tests ([logs/2026-12-03-microphone-dsp.md](logs/2026-12-03-microphone-dsp.md),
+[wiring.md](wiring.md#audio)).
 
 For buses, GPIO assignments and power rails see [wiring.md](wiring.md).
 

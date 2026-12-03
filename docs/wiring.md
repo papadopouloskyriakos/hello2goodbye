@@ -15,7 +15,7 @@ bank, port letter, pin.
 | I2C1 (`ff140000`) | SN3731 LED driver @0x74, PCF8563 RTC @0x51 |
 | I2C2 (`ff660000`) | RT3261 audio codec @0x1c |
 | I2C3 | camera sensor (IMX317) |
-| I2C4 (`ff160000`) | MMA8452 accelerometer @0x1d, RK1000 @0x40 / @0x42 |
+| I2C4 (`ff160000`) | MMA8452 accelerometer @0x1d, voice DSP @0x41; RK1000 @0x40 / @0x42 in the stock tree, no answer |
 | UART0 (`ff180000`) | Bluetooth HCI |
 | UART2 | debug console (stock uses the Rockchip FIQ debugger on it) |
 | I2S (`ff890000`) | shared by the codec and HDMI audio |
@@ -102,7 +102,11 @@ Verified 2026-12-02: the sensor streams 1920x1080 through the ISP on Linux 6.18.
 - The stock tree gives the codec node enable and reset lines for an "XFM" part. Together with
   the single mono signal and the separate shielded sub-circuit visible on the board, this
   points to a microphone-array front-end module that combines the capsules before the codec.
-  The module itself has not been identified.
+  That front end is a Conexant CX2092x-family voice DSP on I2C4 at 0x41, firmware 6.120.0.0,
+  whose output routing can pass single microphones; whether the XFM lines belong to it is open
+  (a 200 ms low pulse on the reset line did not reset it)
+  ([logs/2026-12-03-microphone-dsp.md](logs/2026-12-03-microphone-dsp.md)). RK1000 at 0x40 and
+  0x42 does not answer (probably not fitted).
 - HDMI audio and S/PDIF are separate sound cards on the same I2S controller.
 
 ## Power rails (ACT8846)

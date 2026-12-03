@@ -158,7 +158,10 @@ it, otherwise every later boot waits for a confirmation and ends in mask ROM.
 - If the running kernel hangs, the same watchdog resets the HELLO after about 90 s and it boots
   normally. Verified 2026-12-03 ([logs/2026-12-03-watchdog.md](logs/2026-12-03-watchdog.md)).
 - To the stock system: export the eMMC as in step 2 and write your backup back to the disk.
-  Not tested: the export was checked against the backup read-only, nothing has been restored.
+  Not tested for the whole eMMC. Writing back through the export is verified for the data
+  partitions (2026-12-03: 5 GB written, read back identical, the HELLO booted with its old
+  state; [logs/2026-12-03-fresh-install.md](logs/2026-12-03-fresh-install.md)), and reading
+  the export matched the stock backup.
 
 ## Your own firmware files
 

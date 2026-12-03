@@ -11,14 +11,16 @@ results per component). Working after boot, with no manual steps:
 - Camera: the IMX317 through the RK3288 ISP, presented to apps by AOSP's external camera service
   (patched for the ISP, [../android/aosp-patches/](../android/aosp-patches/)); exposure and white
   balance by our small daemon `hello-camerad`. 640x480, 1280x720 and 1920x1080; the Camera app
-  records 720p video with sound. Hung upside down, the HELLO turns the picture by 180 degrees
+  records 720p video with sound at 30 frames per second on the hardware H.264 encoder. Hung upside down, the HELLO turns the picture by 180 degrees
   (accelerometer). The LED ring around the lens pulses while Android starts, lights while an app uses the camera and blinks while a call rings.
 - Microphone and HDMI audio through AOSP's default audio HAL, at the same time. Two kernel patches
   were needed for the codec (0005: its clock comes from the I2S bit clock, 0006: no click at the
   start of a recording).
 - Ethernet with a fixed MAC address, a serial number (both derived from the SoC's eFuse by
   U-Boot), Wi-Fi and Bluetooth up at boot.
-- Zoom installs as a 32-bit app and opens in its tablet layout.
+- Google Meet, Microsoft Teams, Zoom and Jitsi Meet install as 32-bit apps and start. Meet needs
+  Google Play services, and Meet, Teams and Jitsi Meet came from the Play Store: Google's apps,
+  which the owner adds to the build. Webex is 64-bit only.
 - A home screen for a meeting room, made for the TV and the remote: the installed video call apps
   as large cards in alphabetical order, a light and a dark skin over the project banner, moved
   through with the D-pad ([logs/2026-12-03-home-screen.md](logs/2026-12-03-home-screen.md)).
@@ -26,13 +28,13 @@ results per component). Working after boot, with no manual steps:
   (`memfd`) itself, which arrived in Linux 6.19; kernel patch 0008 brings that change to 6.18
   ([logs/2026-12-03-selinux.md](logs/2026-12-03-selinux.md)).
 
-Wi-Fi joins a WPA2 network on 2.4 GHz and Bluetooth pairs
+Wi-Fi joins WPA2 networks on 2.4 and 5 GHz and Bluetooth pairs
 ([logs/2026-12-03-wifi.md](logs/2026-12-03-wifi.md),
 [logs/2026-12-03-bluetooth-pairing.md](logs/2026-12-03-bluetooth-pairing.md)).
 
-Not done yet: a call in any meeting app; HDMI audio heard on a TV; a button press on the IR remote (its key table is in
-place); turning the HELLO over by hand to test the picture turn; a call between two people in
-H.264 through the hardware encoder.
+Not done yet: everything that needs a person at the device, listed at the end of the Android 17
+results in [verification.md](verification.md#still-needing-a-person-android-17): above all a
+call in each meeting app, HDMI audio heard on a TV and the remote's buttons pressed by hand.
 
 The board turns out to be a close relative of the Firefly-RK3288 reference design: the same
 ACT8846 and SYR827/SYR828 power chips and the same Ethernet wiring. The device tree
@@ -125,12 +127,33 @@ frozen at the version in the image; with the Play Store, Google's WebView can be
 chosen instead, and then updates like any app (verified 2026-12-03, version 158:
 [logs/2026-12-03-webview.md](logs/2026-12-03-webview.md)).
 
+## Decided not to do
+
+Decided with the owner on 2026-12-03:
+
+- **4K.** The hardware encoder stops at 1920x1088, so there is no 4K video. 4K still photos
+  would be possible through the sensor's 3840x2160 mode, but have no use in a meeting room.
+- **Motion detection.** A feature of the stock app and its cloud.
+- **USB audio devices** (speakerphones, headsets). Not wanted; and Android would prefer any USB
+  microphone, such as one on an air-mouse dongle, over the room microphone in calls.
+- **Single microphones for apps.** The voice DSP can pass one unprocessed microphone
+  ([logs/2026-12-03-microphone-dsp.md](logs/2026-12-03-microphone-dsp.md)), but calls want its
+  processed output; switching is a root-only diagnostic.
+- **A `user` build.** The build stays `userdebug`, like the Firefly port: the update and
+  diagnostic steps in these documents use adb with root. adb only accepts the PC whose key is
+  built into the image.
+- **Later Android 17 releases.** The build stays on the release it was made from. Google's
+  WebView, the Play Store's apps and Google Play services update themselves where installed.
+
 ## Order of work
 
+How the work went, in the order planned at the start:
+
 1. Build host and sources.
-2. Serial console on the debug UART.
+2. Serial console on the debug UART: skipped, the case stayed closed. Boot messages came from
+   U-Boot's network console during bring-up and from the kernel's crash log (pstore) since.
 3. Prove recovery from mask ROM mode before the bootloader on the eMMC is ever touched.
 4. Mainline kernel and a HELLO device tree, booted from microSD.
 5. Camera, then the encoder, then audio.
 6. Android on top, then the test matrix in [verification.md](verification.md).
-7. Only then: an installer for the eMMC and a guide in [flashing.md](flashing.md).
+7. An installer for the eMMC and a guide in [flashing.md](flashing.md).

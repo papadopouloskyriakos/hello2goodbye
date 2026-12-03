@@ -2,8 +2,9 @@
 
 ## Image: Android 17 (AOSP) on mainline Linux 6.18.60, installed on the eMMC with our U-Boot
 
-Tested 2026-12-03 on the HELLO, booted from its own eMMC. Boots in these tests followed a reset or
-a reboot, not a power cycle. Details and command output in `docs/logs/2026-12-03-*.md`.
+Tested 2026-12-03 on the HELLO, booted from its own eMMC. Most boots in these tests followed a reset
+or a reboot; one followed a power cycle (see "CPU under load"). Details and command output in
+`docs/logs/2026-12-03-*.md`.
 
 | Component | Result | Evidence |
 |---|---|---|
@@ -13,7 +14,8 @@ a reboot, not a power cycle. Details and command output in `docs/logs/2026-12-03
 | HDMI video | **Pass** | 1920x1080 on a DELL E2414H through the kernel display driver and drm_hwcomposer |
 | HDMI audio | **Partial** | Android's audio HAL plays to PCM 1 at 48 kHz, a 4 s test tone takes 4.08 s, also while the microphone records. Nobody has listened: the bench display has no speakers |
 | Microphone | **Pass** | Codec IN2 through the AOSP audio HAL: Camera video carries room sound; quiet room about -49 dBFS. No click at the start of a recording (patch 0006) |
-| Camera | **Pass** | IMX317 through the RK3288 ISP: 640x480, 1280x720 and 1920x1080 advertised; preview; Camera app records 1280x720 H.264 with AAC sound, since 2026-12-03 on the hardware encoder at 29.7 fps (software encoder before: about 27 fps, CPU throttling). Starting and stopping a recording: 13 times without an error, including the first recording after a boot (AOSP patch 0002). Defect pixel correction on: fixed hot pixels in the dark at full gain 70-76 -> 24 ([logs/2026-12-03-camera-dpcc.md](logs/2026-12-03-camera-dpcc.md)); colour correction and lens shading from the module's own calibration ([logs/2026-12-03-camera-colour.md](logs/2026-12-03-camera-colour.md)); noise reduction: luma noise -60 %, colour noise -44 to -49 % at 16x gain ([logs/2026-12-03-camera-noise.md](logs/2026-12-03-camera-noise.md)) |
+| Microphone array | **Partial** | Not visible to Android: a voice DSP (Conexant CX2092x family, I2C4 0x41) sends one processed signal to the codec. Its output routing can be switched to one unprocessed microphone (two inputs found) and back; both reach Android, far louder than the processed signal ([logs/2026-12-03-microphone-dsp.md](logs/2026-12-03-microphone-dsp.md)). Which capsule is which, and how many there are, needs a tap test; the build leaves the processed output on |
+| Camera | **Pass** | IMX317 through the RK3288 ISP: 640x480, 1280x720 and 1920x1080 advertised; preview; Camera app records 1280x720 H.264 with AAC sound, since 2026-12-03 on the hardware encoder at 29.7 fps (software encoder before: about 27 fps, CPU throttling). Starting and stopping a recording: 13 times without an error, including the first recording after a boot (AOSP patch 0002). Defect pixel correction on: fixed hot pixels in the dark at full gain 70-76 -> 24 ([logs/2026-12-03-camera-dpcc.md](logs/2026-12-03-camera-dpcc.md)); colour correction and lens shading from the module's own calibration ([logs/2026-12-03-camera-colour.md](logs/2026-12-03-camera-colour.md)); noise reduction: luma noise -60 %, colour noise -44 to -49 % at 16x gain ([logs/2026-12-03-camera-noise.md](logs/2026-12-03-camera-noise.md)). 4K: not offered. Video cannot be encoded above 1920x1088 by the hardware; 4K still photos were left out by decision (no use in a meeting room) |
 | Ethernet | **Pass** | DHCP and internet access; MAC fixed (derived from the CPU ID), same after two reboots |
 | Wi-Fi | **Pass** | Stock AP6356S firmware loaded at boot; a scan found 21 networks on 2.4 GHz and 36 on 5 GHz, strongest -38 dBm. Associated with a WPA2 hotspot on 2.4 GHz, DHCP, ping, validated, after a supplicant fix for access points that offer PSK-SHA256 ([logs/2026-12-03-wifi.md](logs/2026-12-03-wifi.md)). On 5 GHz: joined a home router's WPA2 network on 5680 MHz (channel 136) at -43 dBm, 360-400 Mbit/s link rate, DHCP, validated. While Ethernet is connected, Android does not use Wi-Fi |
 | Bluetooth | **Pass (scan, pair)** | Adapter on at boot (BCM4356A2 patch file loaded); discovery from the pairing screen found nearby devices; pairing with a PC (numeric comparison) succeeded and was removed again ([logs/2026-12-03-bluetooth-pairing.md](logs/2026-12-03-bluetooth-pairing.md)). No Bluetooth keyboard, mouse or remote tried yet |
@@ -40,7 +42,23 @@ a reboot, not a power cycle. Details and command output in `docs/logs/2026-12-03
 | Jitsi Meet 26.4.0 | **Partial** | Installed from the Play Store (32-bit), starts; no call yet |
 | Cisco Webex | **Fail** | The Play Store reports it as not compatible: current releases are 64-bit only. Its web client in Chrome (installed from the Play Store) remains |
 | Zoom Workplace 7.2.5 | **Partial** | Installs as a 32-bit app (`armeabi-v7a`) and opens in its tablet layout, landscape; no call made yet |
+| microSD | **Pass** | The port ran from a microSD card before the eMMC install; U-Boot tries a card first. A rescue card with the current system has not been booted |
+| USB audio devices | **Not supported** (decided) | The kernel's USB audio driver is only configured as a module, and the build ships no kernel modules. A USB speakerphone was not wanted, and Android would prefer any USB microphone (some air-mouse dongles carry one) over the room microphone for calls |
+| Speaker, lens tilt | **None** | No speaker (sound goes to the TV over HDMI); the lens is tilted by hand |
+| Motion detection | **Not done** (decided) | A feature of the stock app and its cloud; not part of a meeting-room build |
 | SELinux enforcing | **Pass** | Enforcing from boot (no `androidboot.selinux` argument). Settings, a Camera app recording with sound, a Wi-Fi scan, Bluetooth discovery, Zoom's start and an adb root shell work, with no denial while they ran. Denials left at boot are in AOSP's own domains ([logs/2026-12-03-selinux.md](logs/2026-12-03-selinux.md)) |
+
+### Still needing a person (Android 17)
+
+- A call in each meeting app (Meet, Zoom, Teams, Jitsi Meet), and an H.264 call between two
+  people (Chrome or Jitsi Meet); whether each app's incoming call makes the LED ring blink.
+- HDMI audio heard on a TV; how the apps look on a TV from a sofa.
+- The IR remote and the case buttons pressed by hand; an air mouse or a Bluetooth remote.
+- The LED ring's start-up pulse and call blink seen by eye.
+- The HELLO turned upside down (picture turn).
+- A tap on each microphone while recording (which capsule is which).
+- The camera in daylight and on a test chart (sharpness).
+- A rescue microSD card with the current system.
 
 ## Image: mainline Linux 6.18.60 test kernel, started from RAM (no Android yet)
 

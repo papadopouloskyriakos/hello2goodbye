@@ -20,16 +20,16 @@ Not affiliated with Solaborate. Everything here was worked out on one unit owned
 
 Verified 2026-12-03, on one unit: **Android 17 runs on the HELLO from its own eMMC**, on a mainline
 Linux 6.18 kernel and a current U-Boot, with SELinux enforcing. Working: the camera (preview and
-720p video with sound at about 27 frames per second, also in long recordings), the microphone, HDMI
-video, Wi-Fi on 2.4 and 5 GHz, Ethernet, hardware H.264 decoding, the LED ring (lit while the camera
-is on, pulsing while Android starts, blinking while a call rings), a home screen made for the
-remote, and the project's own boot logo. Bluetooth pairs with a PC. HDMI audio plays but has not
-been heard yet; the IR receiver decodes the HELLO remote's codes, but no real button press has
-been tried yet. Google Meet, Microsoft Teams, Zoom and Jitsi Meet install and start; no call has
-been made yet. Results per
+720p video with sound at 30 frames per second, also in long recordings), the microphone, HDMI
+video, Wi-Fi on 2.4 and 5 GHz, Ethernet, hardware H.264 decoding and encoding, the LED ring (lit
+while the camera is on, pulsing while Android starts, blinking while a call rings), a home screen
+made for the remote, and the project's own boot logo. Bluetooth pairs with a PC. A new install
+comes up ready on the first boot. HDMI audio plays but has not been heard yet; the IR receiver
+decodes the HELLO remote's codes, but no real button press has been tried yet. Google Meet,
+Microsoft Teams, Zoom and Jitsi Meet install and start; no call has been made yet. Results per
 component: [docs/verification.md](docs/verification.md). There is no release to download yet;
 [docs/flashing.md](docs/flashing.md) explains how to build and install it yourself, and
-[docs/android-port.md](docs/android-port.md) what is still missing.
+[docs/android-port.md](docs/android-port.md) what is still missing and what was decided against.
 
 Earlier steps, verified 2026-12-02:
 
@@ -48,8 +48,9 @@ Earlier steps, verified 2026-12-02:
 1. Read [docs/hardware.md](docs/hardware.md) and get a USB-A to USB-A data cable.
 2. Make a full backup first: [docs/backup.md](docs/backup.md). Every unit carries its own
    serial number, MAC addresses and calibration; your backup is the only copy.
-3. Optional, and useful today: open up the stock system with [docs/stock-adb.md](docs/stock-adb.md).
-4. Watch this repository for the new build.
+3. Optional: open up the stock system with [docs/stock-adb.md](docs/stock-adb.md).
+4. To install Android 17, build it and follow [docs/flashing.md](docs/flashing.md). The build
+   needs a Linux PC with about 400 GB of free disk and 32 GB of RAM or more.
 
 Reports from other units are welcome, especially a different board revision or stock firmware
 version. Open an issue. Do not post serial numbers, MAC addresses or Wi-Fi details.
@@ -68,14 +69,15 @@ version. Open an issue. Do not post serial numbers, MAC addresses or Wi-Fi detai
     docs/stock-adb.md       ADB, root and a normal launcher on the stock system
     docs/ram-boot.md        U-Boot and mainline Linux from RAM, without flashing
     docs/android-port.md    the Android 17 port: plan, status, app compatibility
-    docs/flashing.md        installing the new build (not available yet)
+    docs/flashing.md        building and installing Android 17 on the eMMC
     docs/verification.md    hardware test matrix
     docs/fcc/               pointers to the public FCC filing
     docs/img/               images used by these pages
     docs/logs/              dated lab notes behind the documents above
-    bootloader/             U-Boot patch, configuration and build script for the RAM bootloader
-    kernel/                 HELLO device trees, test kernel configuration and build script
-    scripts/                backup script and small inspection tools
+    android/                AOSP device files, patches, build and install scripts
+    bootloader/             U-Boot patch, configurations and build script
+    kernel/                 HELLO device tree, kernel patches, configuration and build script
+    scripts/                backup, RAM boot and test tools
 
 ## Prior art and credits
 

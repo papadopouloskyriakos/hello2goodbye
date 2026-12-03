@@ -6,7 +6,10 @@ kernel. It reuses the graphics, media and audio parts of the
 installed into the same AOSP tree; see [../docs/android-port.md](../docs/android-port.md).
 
 Status 2026-12-03: runs on the HELLO, installed on its eMMC; see
-[../docs/verification.md](../docs/verification.md).
+[../docs/verification.md](../docs/verification.md). The images on the HELLO come from this
+configuration, built step by step in the author's AOSP tree (the first full build ran on
+2026-12-02 with an earlier form of `build-android.sh`). Not tested: `build-android.sh` from
+scratch on a new machine.
 
 - `device/solaborate/hello/`: copy to `device/solaborate/hello` in the AOSP tree. Product
   `aosp_hello`: large-screen (tablet) profile, landscape, 240 dpi, no telephony.
