@@ -345,6 +345,16 @@
 };
 
 /*
+ * HDMI: offer modes up to a 165 MHz pixel clock only (patch 0009). On a 4K TV the largest mode left
+ * is 1920x1080 at 60 Hz, which the Android build is made for (240 dpi), and the TV scales it up.
+ * Without the limit the chip's 340 MHz lets 3840x2160 at 24-30 Hz through and Android starts in
+ * it (bench test with a 4K TV's EDID, 2026-12-03).
+ */
+&hdmi {
+	rockchip,max-pixel-clock-khz = <165000>;
+};
+
+/*
  * Microphone front-end module: enable on GPIO5_B6, reset on GPIO5_B1.
  * The stock system holds both high. Hog them until a driver owns them.
  */

@@ -1,0 +1,48 @@
+drm/rockchip: dw_hdmi: optional board limit for the pixel clock ("rockchip,max-pixel-clock-khz")
+
+The RK3288's HDMI accepts modes up to a 340 MHz TMDS clock, so on a 4K TV it offers 3840x2160 at
+24, 25 and 30 Hz (297 MHz). A 4K TV's preferred mode, 3840x2160 at 60 Hz (594 MHz), is rejected,
+and the Android display composer (drm_hwcomposer) then takes the first mode left, which is one of
+those 4K modes. The Solaborate HELLO's Android build is made for 1920x1080 (240 dpi), its camera
+and video encoder stop at 1080p, and composing 4K frames on the Mali-T760 at 30 Hz makes the
+interface small and slow. Bench test 2026-12-03 with a 4K TV's EDID through the kernel's EDID
+override: five 3840x2160 modes listed first.
+
+A board sets "rockchip,max-pixel-clock-khz" on the HDMI node to reject modes above that pixel
+clock in addition to the chip limit. With 165000 the largest mode left on a 4K TV is 1920x1080
+at 60 Hz (148.5 MHz) and the TV scales it up. Without the property nothing changes.
+
+--- a/drivers/gpu/drm/rockchip/dw_hdmi-rockchip.c
++++ b/drivers/gpu/drm/rockchip/dw_hdmi-rockchip.c
+@@ -74,6 +74,7 @@
+ 	struct regmap *regmap;
+ 	struct rockchip_encoder encoder;
+ 	const struct rockchip_hdmi_chip_data *chip_data;
++	u32 max_pixel_clock;	/* kHz, "rockchip,max-pixel-clock-khz"; 0 = chip limit only */
+ 	const struct dw_hdmi_plat_data *plat_data;
+ 	struct clk *hdmiphy_clk;
+ 	struct clk *ref_clk;
+@@ -242,6 +243,9 @@
+ 	    mode->clock > hdmi->chip_data->max_tmds_clock)
+ 		return MODE_CLOCK_HIGH;
+ 
++	if (hdmi->max_pixel_clock && mode->clock > (int)hdmi->max_pixel_clock)
++		return MODE_CLOCK_HIGH;
++
+ 	if (hdmi->ref_clk) {
+ 		int rpclk = clk_round_rate(hdmi->ref_clk, pclk);
+ 
+@@ -544,6 +548,13 @@
+ 	hdmi->dev = &pdev->dev;
+ 	hdmi->plat_data = plat_data;
+ 	hdmi->chip_data = plat_data->phy_data;
++
++	/*
++	 * A board may offer user space fewer modes than the chip can drive: a system built for
++	 * 1920x1080 should not pick 3840x2160 at 30 Hz on a 4K TV just because the PHY can do it.
++	 */
++	of_property_read_u32(dev->of_node, "rockchip,max-pixel-clock-khz",
++			     &hdmi->max_pixel_clock);
+ 	plat_data->phy_data = hdmi;
+ 	plat_data->priv_data = hdmi;
+ 	encoder = &hdmi->encoder.encoder;

@@ -7,7 +7,8 @@ Status on 2026-12-03: Android 17 runs on the HELLO from its own eMMC, started by
 ([flashing.md](flashing.md) for the installation, [verification.md](verification.md) for the
 results per component). Working after boot, with no manual steps:
 
-- HDMI video at 1920x1080 (kernel display driver, Mesa Panfrost for the GPU).
+- HDMI video at 1920x1080 (kernel display driver, Mesa Panfrost for the GPU), also on a 4K TV,
+  which scales it up ([logs/2026-12-03-hdmi-4k-tv.md](logs/2026-12-03-hdmi-4k-tv.md)).
 - Camera: the IMX317 through the RK3288 ISP, presented to apps by AOSP's external camera service
   (patched for the ISP, [../android/aosp-patches/](../android/aosp-patches/)); exposure and white
   balance by our small daemon `hello-camerad`. 640x480, 1280x720 and 1920x1080; the Camera app
@@ -92,7 +93,8 @@ So the build is a large-screen (tablet) profile for a TV, not Android TV:
 
 1. Landscape only, no telephony.
 2. 1920x1080 at 240 dpi, which apps see as a 1280x720 dp tablet. A higher density would drop
-   below the 600 dp tablet threshold and apps would use phone layouts.
+   below the 600 dp tablet threshold and apps would use phone layouts. The kernel offers HDMI
+   modes up to 1080p only (patch 0009), so a 4K TV gets 1920x1080 at 60 Hz too.
 3. A simple home screen with large tiles, usable with arrow keys or a pointer.
 4. Pointer input expected: an air-mouse remote or a small keyboard with a touchpad. The
    original IR remote mapped to arrows, OK, Back and Home.
