@@ -79,6 +79,8 @@ cp "${HELLO_KERNEL:-$prod/kernel}" "$t/boot/zImage"; cp "$prod/ramdisk.img" "$t/
 # builds run a shell on Android's console, so it goes to the unwired serial port
 # (androidboot.console=ttyS2), and Ctrl+Alt+Del is passed to init (which ignores it) instead of
 # resetting the board at once (sysctl.kernel.ctrl-alt-del=0).
+# Boot logo: one copy of the kernel's logo (the project wordmark), centred where the boot animation
+# draws it; kernel messages go below it, without a blinking cursor.
 # On a fatal init error, and on a trial boot that is not confirmed, the HELLO restarts into mask ROM
 # (docs/flashing.md, "Trying a boot configuration").
 cat > "$t/extlinux/extlinux.conf" <<CONF
@@ -89,7 +91,7 @@ LABEL android
     LINUX /boot/zImage
     INITRD /boot/ramdisk.img
     FDT /boot/rk3288-hello.dtb
-    APPEND console=ttyS2,115200n8 console=tty1 loglevel=4 androidboot.hardware=hello androidboot.boot_devices=ff0f0000.mmc androidboot.boot_part_uuid=${boot_uuid} androidboot.selinux=${HELLO_SELINUX:-enforcing} androidboot.verifiedbootstate=orange androidboot.flash.locked=0 androidboot.serialno=\${serial#} firmware_class.path=/vendor/firmware rockchip_isp1.webcam_mode=1 androidboot.init_fatal_reboot_target=maskrom androidboot.console=ttyS2 sysctl.kernel.ctrl-alt-del=0 log_buf_len=4M ${HELLO_EXTRA_ARGS:-}
+    APPEND console=ttyS2,115200n8 console=tty1 loglevel=4 androidboot.hardware=hello androidboot.boot_devices=ff0f0000.mmc androidboot.boot_part_uuid=${boot_uuid} androidboot.selinux=${HELLO_SELINUX:-enforcing} androidboot.verifiedbootstate=orange androidboot.flash.locked=0 androidboot.serialno=\${serial#} firmware_class.path=/vendor/firmware rockchip_isp1.webcam_mode=1 androidboot.init_fatal_reboot_target=maskrom androidboot.console=ttyS2 sysctl.kernel.ctrl-alt-del=0 fbcon=logo-pos:center fbcon=logo-count:1 vt.global_cursor_default=0 log_buf_len=4M ${HELLO_EXTRA_ARGS:-}
 CONF
 sync; umount "$t"; rmdir "$t"
 for p in system system_ext product vendor; do

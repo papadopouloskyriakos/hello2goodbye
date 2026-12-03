@@ -138,6 +138,14 @@ cp "$here"/dts/*.dts "$here"/dts/*.dtsi "$linux/arch/arm/boot/dts/rockchip/"
 grep -q rk3288-hello.dtb "$linux/arch/arm/boot/dts/rockchip/Makefile" || \
     sed -i 's/^\trk3288-firefly.dtb \\/\trk3288-firefly.dtb \\\n\trk3288-hello.dtb \\\n\trk3288-hello-fbdebug.dtb \\/' "$linux/arch/arm/boot/dts/rockchip/Makefile"
 
+# boot logo of the Android kernel: the project's wordmark in place of the penguin (only rewritten
+# when it changes, so an unchanged logo is not rebuilt)
+if [ "$flavor" = android ]; then
+    python3 -I "$here/logo/make-logo-ppm.py" "$here/../docs/brand/hello2goodbye-wordmark.png" logo.ppm >/dev/null
+    cmp -s logo.ppm "$linux/drivers/video/logo/logo_linux_clut224.ppm" || \
+        cp logo.ppm "$linux/drivers/video/logo/logo_linux_clut224.ppm"
+fi
+
 # configuration and build
 mkdir -p build
 cp firefly/kernel/final/firefly-rk3288-final.config build/.config

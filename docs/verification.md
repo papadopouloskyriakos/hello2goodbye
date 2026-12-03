@@ -25,6 +25,7 @@ a reboot, not a power cycle. Details and command output in `docs/logs/2026-12-03
 | Case buttons | **Partial** | Power key (GPIO0_A5, POWER) and the stock tree's second button (GPIO7_B2, F13) in `gpio-keys`; both read "not pressed" at rest. Not pressed by hand; where the second button sits is unknown |
 | Standby | **Pass** | POWER puts Android to sleep and turns the HDMI output off (`dpms Off`); the system does not suspend (a kernel wakelock until suspend is tested), adb keeps working, a wake key restores the 1080p picture. Injected key presses |
 | Keyboards | **Pass** | Keys typed on a keyboard no longer reach a shell on the HDMI text console, and Ctrl+Alt+Del no longer resets the board (injected key presses; [logs/2026-12-03-boot-race.md](logs/2026-12-03-boot-race.md)) |
+| Boot logo | **Pass** | The project's wordmark, centred, from about 1 s after the kernel starts until Android's boot animation (also the wordmark) takes over at 16 s; seen in the framebuffer dump ([logs/2026-12-03-boot-logo.md](logs/2026-12-03-boot-logo.md)) |
 | Watchdog | **Pass** | Hardware watchdog (armed by our SPL) is fed by the kernel; when feeding stops it resets the board after 89 s and Android boots again by itself ([logs/2026-12-03-watchdog.md](logs/2026-12-03-watchdog.md)) |
 | Swap | **Pass** | 512 MiB zram swap active at boot under enforcing |
 | Zoom Workplace 7.2.5 | **Partial** | Installs as a 32-bit app (`armeabi-v7a`) and opens in its tablet layout, landscape; no call made yet |
