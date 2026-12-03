@@ -81,6 +81,8 @@ public class HomeActivity extends Activity {
     /** Set before the theme switch rebuilds the screen, so that the switch keeps the focus. */
     private static boolean sFocusThemeButton;
 
+    private static final String WEBVIEW_SHELL = "org.chromium.webview_shell";
+
     private static final class App {
         final ComponentName component;
         final String label;
@@ -428,9 +430,11 @@ public class HomeActivity extends Activity {
             return null;
         }
         try {
-            return new App(launch.getComponent(),
-                    pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString(),
-                    pm.getApplicationIcon(pkg));
+            // Until a real browser is installed, the only one is AOSP's WebView test shell, whose
+            // name ("WebView Shell") means nothing to a user: show it as "Web browser".
+            String label = WEBVIEW_SHELL.equals(pkg) ? getString(R.string.browser)
+                    : pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();
+            return new App(launch.getComponent(), label, pm.getApplicationIcon(pkg));
         } catch (PackageManager.NameNotFoundException e) {
             return null;
         }

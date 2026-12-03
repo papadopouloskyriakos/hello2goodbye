@@ -7,4 +7,7 @@
          goes to standby without a signal can do so. Meeting apps keep the screen on during a
          call themselves. -->
     <integer name="def_screen_off_timeout">1800000</integer>
+    <!-- Wi-Fi on from the first boot. AOSP starts with Wi-Fi off; on a HELLO without an Ethernet
+         cable the first step would then be finding the switch before any network can be chosen. -->
+    <bool name="def_wifi_on">true</bool>
 </resources>

@@ -91,7 +91,9 @@ Verified 2026-12-03 with the network-console variants of both bootloaders.
    It writes a new partition table, the system images and then the boot block, and reads every
    piece back. About 7 minutes.
 4. Eject the disk on the PC (`eject /dev/sdX`). The HELLO resets and boots Android 17 from its
-   eMMC. The first boot takes about 5 minutes.
+   eMMC. The first boot takes about 5 minutes (4 min 18 s measured on 2026-12-03). It ends on
+   the home screen with Wi-Fi on and no setup wizard; choose a network and the time zone in
+   Settings.
 
 From then on the HELLO starts Android 17 on its own. Our U-Boot looks at the microSD card first:
 a card written by `write-sd-card.sh` is booted instead of the eMMC. No card is needed: verified
