@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: Apache-2.0
+# Solaborate HELLO remote: gpio-ir-recv with the kernel key map rc-hello (patch 0007).
+# Linux keycodes as in the stock key table; Android keys as in the stock layout for the same
+# remote (ff680000_pwm.kl in the stock system).
+key 232 DPAD_CENTER
+key 28 ENTER
+key 103 DPAD_UP
+key 108 DPAD_DOWN
+key 105 DPAD_LEFT
+key 106 DPAD_RIGHT
+key 158 BACK
+key 102 HOME
+key 139 MENU
+key 217 SEARCH
+key 115 VOLUME_UP
+key 114 VOLUME_DOWN
+key 113 VOLUME_MUTE
+key 111 DEL
+key 11 0
+key 2 1
+key 3 2
+key 4 3
+key 5 4
+key 6 5
+key 7 6
+key 8 7
+key 9 8
+key 10 9
+
+# Not mapped:
+# 116 (KEY_POWER): stock used it for standby. It stays unmapped until standby and wake-up by the
+#     remote have been tested here; until then one press could leave the HELLO unreachable.
+# 183, 184 (KEY_F13, KEY_F14): stock mapped them to TV_MEDIA_CALL and TV_MEDIA_ENDCALL, Rockchip
+#     additions that AOSP does not have.

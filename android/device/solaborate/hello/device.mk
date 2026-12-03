@@ -118,7 +118,7 @@ PRODUCT_COPY_FILES += \
     frameworks/av/services/audiopolicy/config/r_submix_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/r_submix_audio_policy_configuration.xml \
     frameworks/av/services/audiopolicy/config/audio_policy_volumes.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_policy_volumes.xml \
     frameworks/av/services/audiopolicy/config/default_volume_tables.xml:$(TARGET_COPY_OUT_VENDOR)/etc/default_volume_tables.xml \
-    $(FIREFLY_DEVICE_PATH)/remote/gpio_ir_recv.kl:$(TARGET_COPY_OUT_VENDOR)/usr/keylayout/gpio_ir_recv.kl
+    $(HELLO_DEVICE_PATH)/input/gpio_ir_recv.kl:$(TARGET_COPY_OUT_VENDOR)/usr/keylayout/gpio_ir_recv.kl
 
 # Fixed landscape: the HELLO always drives a TV.
 PRODUCT_SYSTEM_PROPERTIES += \

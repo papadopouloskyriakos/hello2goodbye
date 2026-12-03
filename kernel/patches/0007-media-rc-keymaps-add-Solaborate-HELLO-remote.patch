@@ -1,0 +1,83 @@
+media: rc: keymaps: add the Solaborate HELLO remote ("rc-hello")
+
+The HELLO's stock kernel (Rockchip 3.10, rockchip,remotectl-pwm) decodes its remote with the key
+table ir_key1, user code 0xf708: NEC address 0x08. Mainline receives the same signal through
+gpio-ir-recv on the PWM0 pin; this map gives it the stock keys. The stock table stores inverted
+command bytes (the Rockchip driver looks up the second command byte), so each scancode is
+0x0800 | ~code. The stock device tree has two more tables (address 0x00 and extended 0xcc1d)
+with many different buttons mapped to KEY_VOLUMEDOWN, i.e. generic placeholder tables; they are
+left out, also because address 0x00 is used by many other remotes.
+
+--- a/drivers/media/rc/keymaps/Makefile
++++ b/drivers/media/rc/keymaps/Makefile
+@@ -142,3 +142,4 @@
+ 			rc-xbox-dvd.o \
+ 			rc-zx-irdec.o
+ obj-$(CONFIG_RC_MAP) += rc-firefly-rk3288.o
++obj-$(CONFIG_RC_MAP) += rc-hello.o
+--- /dev/null
++++ b/drivers/media/rc/keymaps/rc-hello.c
+@@ -0,0 +1,63 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Remote control of the Solaborate HELLO (2017): NEC, address 0x08.
++ *
++ * From the stock firmware's device tree (rockchip,remotectl-pwm, ir_key1, rockchip,usercode
++ * 0xf708). The Rockchip PWM remote driver stores the inverted command byte, so the command is
++ * the bitwise inverse of each stock code. Keycodes as in the stock table.
++ */
++#include <linux/module.h>
++#include <media/rc-map.h>
++
++static struct rc_map_table hello[] = {
++	{ 0x0802, KEY_REPLY },	/* stock code 0xfd */
++	{ 0x081a, KEY_BACK },	/* stock code 0xe5 */
++	{ 0x0843, KEY_UP },	/* stock code 0xbc */
++	{ 0x080a, KEY_DOWN },	/* stock code 0xf5 */
++	{ 0x0806, KEY_LEFT },	/* stock code 0xf9 */
++	{ 0x080e, KEY_RIGHT },	/* stock code 0xf1 */
++	{ 0x084f, KEY_HOME },	/* stock code 0xb0 */
++	{ 0x081b, KEY_VOLUMEUP },	/* stock code 0xe4 */
++	{ 0x0858, KEY_VOLUMEDOWN },	/* stock code 0xa7 */
++	{ 0x084c, KEY_SEARCH },	/* stock code 0xb3 */
++	{ 0x0857, KEY_POWER },	/* stock code 0xa8 */
++	{ 0x085b, KEY_MUTE },	/* stock code 0xa4 */
++	{ 0x080f, KEY_MENU },	/* stock code 0xf0 */
++	{ 0x081d, KEY_0 },	/* stock code 0xe2 */
++	{ 0x0810, KEY_1 },	/* stock code 0xef */
++	{ 0x0811, KEY_2 },	/* stock code 0xee */
++	{ 0x0812, KEY_3 },	/* stock code 0xed */
++	{ 0x0813, KEY_4 },	/* stock code 0xec */
++	{ 0x0814, KEY_5 },	/* stock code 0xeb */
++	{ 0x0815, KEY_6 },	/* stock code 0xea */
++	{ 0x0817, KEY_7 },	/* stock code 0xe8 */
++	{ 0x0818, KEY_8 },	/* stock code 0xe7 */
++	{ 0x0819, KEY_9 },	/* stock code 0xe6 */
++	{ 0x084e, KEY_F13 },	/* stock code 0xb1 */
++	{ 0x084d, KEY_F14 },	/* stock code 0xb2 */
++	{ 0x081e, KEY_DELETE },	/* stock code 0xe1 */
++};
++
++static struct rc_map_list hello_map = {
++	.map = {
++		.scan = hello,
++		.size = ARRAY_SIZE(hello),
++		.rc_proto = RC_PROTO_NEC,
++		.name = "rc-hello",
++	}
++};
++
++static int __init init_rc_map_hello(void)
++{
++	return rc_map_register(&hello_map);
++}
++
++static void __exit exit_rc_map_hello(void)
++{
++	rc_map_unregister(&hello_map);
++}
++
++module_init(init_rc_map_hello);
++module_exit(exit_rc_map_hello);
++MODULE_LICENSE("GPL");
++MODULE_DESCRIPTION("Solaborate HELLO IR remote map");

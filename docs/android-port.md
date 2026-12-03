@@ -20,8 +20,9 @@ results per component). Working after boot, with no manual steps:
 - Zoom installs as a 32-bit app and opens in its tablet layout.
 
 Not done yet: a call in any meeting app; Wi-Fi association and Bluetooth pairing; HDMI audio heard
-on a TV; the accelerometer, LED ring and IR remote; SELinux in enforcing mode (it runs permissive);
-hardware H.264 encoding (calls encode in software).
+on a TV; the accelerometer and LED ring; a button press on the IR remote (its key table is in
+place); SELinux in enforcing mode (it runs permissive); hardware H.264 encoding (calls encode in
+software).
 
 The board turns out to be a close relative of the Firefly-RK3288 reference design: the same
 ACT8846 and SYR827/SYR828 power chips and the same Ethernet wiring. The device tree
@@ -59,7 +60,8 @@ Neither has been tested by this project yet.
 | Camera (IMX317) | driver ported ([../kernel/drivers/imx317.c](../kernel/drivers/imx317.c)), streams through `rkisp1`; exposure and white balance by `hello-camerad` | works in Android; colour tuning remains. Image quality will differ from stock, because the manufacturer's tuning does not carry over |
 | H.264 encoding for calls | out-of-tree patches | integrate and expose to Android |
 | H.264 decoding | available | as in the Firefly port |
-| LED ring, accelerometer, IR remote | drivers exist for the chip families | low priority |
+| IR remote | `gpio-ir-recv` with the stock key table as kernel map `rc-hello` (patch 0007) | button test; power button and standby |
+| LED ring, accelerometer | drivers exist for the chip families | low priority |
 | Bootloader | the stock one cannot start a mainline kernel with its device tree | done: mainline U-Boot installed on the eMMC |
 
 ## Build profile

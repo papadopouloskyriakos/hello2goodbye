@@ -190,9 +190,13 @@
 	/delete-property/ pinctrl-2;
 };
 
-/* IR receiver sits on the PWM0 pin, used here as a plain GPIO. */
+/*
+ * IR receiver sits on the PWM0 pin, used here as a plain GPIO. The HELLO's own remote (NEC,
+ * address 0x08) is decoded with the stock key table (patch 0007).
+ */
 &ir {
 	gpios = <&gpio7 RK_PA0 GPIO_ACTIVE_LOW>;
+	linux,rc-map-name = "rc-hello";
 };
 
 /*
