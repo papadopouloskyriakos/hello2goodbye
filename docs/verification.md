@@ -42,7 +42,7 @@ or a reboot; one followed a power cycle (see "CPU under load"). Details and comm
 | Jitsi Meet 26.4.0 | **Partial** | Installed from the Play Store (32-bit), starts; no call yet |
 | Cisco Webex | **Fail** | The Play Store reports it as not compatible: current releases are 64-bit only. Its web client in Chrome (installed from the Play Store) remains |
 | Zoom Workplace 7.2.5 | **Partial** | Installs as a 32-bit app (`armeabi-v7a`) and opens in its tablet layout, landscape; no call made yet |
-| microSD | **Pass** | The port ran from a microSD card before the eMMC install; U-Boot tries a card first. A rescue card with the current system has not been booted |
+| microSD | **Pass** | The port ran from a microSD card before the eMMC install; U-Boot tries a card first. A rescue card with the current system: not made, by decision (recovery works over USB from a PC, see [flashing.md](flashing.md#ways-back)) |
 | USB audio devices | **Not supported** (decided) | The kernel's USB audio driver is only configured as a module, and the build ships no kernel modules. A USB speakerphone was not wanted, and Android would prefer any USB microphone (some air-mouse dongles carry one) over the room microphone for calls |
 | Speaker, lens tilt | **None** | No speaker (sound goes to the TV over HDMI); the lens is tilted by hand |
 | Motion detection | **Not done** (decided) | A feature of the stock app and its cloud; not part of a meeting-room build |
@@ -58,7 +58,6 @@ or a reboot; one followed a power cycle (see "CPU under load"). Details and comm
 - The HELLO turned upside down (picture turn).
 - A tap on each microphone while recording (which capsule is which).
 - The camera in daylight and on a test chart (sharpness).
-- A rescue microSD card with the current system.
 
 ## Image: mainline Linux 6.18.60 test kernel, started from RAM (no Android yet)
 

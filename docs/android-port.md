@@ -139,6 +139,8 @@ Decided with the owner on 2026-12-03:
 - **Single microphones for apps.** The voice DSP can pass one unprocessed microphone
   ([logs/2026-12-03-microphone-dsp.md](logs/2026-12-03-microphone-dsp.md)), but calls want its
   processed output; switching is a root-only diagnostic.
+- **A rescue microSD card.** U-Boot would boot a card first, but recovery already works over
+  USB from a PC (mask ROM, then the eMMC export), so a card would only add recovery without a PC.
 - **A `user` build.** The build stays `userdebug`, like the Firefly port: the update and
   diagnostic steps in these documents use adb with root. adb only accepts the PC whose key is
   built into the image.
