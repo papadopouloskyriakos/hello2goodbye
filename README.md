@@ -23,7 +23,7 @@ Linux 6.18 kernel and a current U-Boot, with SELinux enforcing. Working: the cam
 720p video with sound at about 27 frames per second, also in long recordings), the microphone, HDMI
 video, Ethernet, the LED ring while the camera is on, a home screen made for the remote, and the
 project's own boot logo. Bluetooth pairs with a PC. HDMI audio plays but has not been heard yet;
-Wi-Fi finds networks but has not been connected to one yet; the IR receiver decodes the HELLO
+Wi-Fi joins a WPA2 network on 2.4 GHz (5 GHz not tried yet); the IR receiver decodes the HELLO
 remote's codes, but no real button press has been tried yet. Zoom installs and starts. Results per
 component: [docs/verification.md](docs/verification.md). There is no release to download yet;
 [docs/flashing.md](docs/flashing.md) explains how to build and install it yourself, and

@@ -25,8 +25,11 @@ results per component). Working after boot, with no manual steps:
   (`memfd`) itself, which arrived in Linux 6.19; kernel patch 0008 brings that change to 6.18
   ([logs/2026-12-03-selinux.md](logs/2026-12-03-selinux.md)).
 
-Not done yet: a call in any meeting app; Wi-Fi association and Bluetooth pairing; HDMI audio heard
-on a TV; a look at the LED ring; a button press on the IR remote (its key table is in
+Wi-Fi joins a WPA2 network on 2.4 GHz and Bluetooth pairs
+([logs/2026-12-03-wifi.md](logs/2026-12-03-wifi.md),
+[logs/2026-12-03-bluetooth-pairing.md](logs/2026-12-03-bluetooth-pairing.md)).
+
+Not done yet: a call in any meeting app; Wi-Fi on 5 GHz; HDMI audio heard on a TV; a look at the LED ring; a button press on the IR remote (its key table is in
 place); turning the HELLO over by hand to test the picture turn; hardware H.264 encoding (calls
 encode in software).
 
