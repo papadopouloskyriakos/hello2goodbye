@@ -31,8 +31,8 @@ Wi-Fi joins a WPA2 network on 2.4 GHz and Bluetooth pairs
 [logs/2026-12-03-bluetooth-pairing.md](logs/2026-12-03-bluetooth-pairing.md)).
 
 Not done yet: a call in any meeting app; HDMI audio heard on a TV; a button press on the IR remote (its key table is in
-place); turning the HELLO over by hand to test the picture turn; hardware H.264 encoding (calls
-encode in software).
+place); turning the HELLO over by hand to test the picture turn; an Android component for the
+hardware H.264 encoder (calls encode in software).
 
 The board turns out to be a close relative of the Firefly-RK3288 reference design: the same
 ACT8846 and SYR827/SYR828 power chips and the same Ethernet wiring. The device tree
@@ -58,8 +58,7 @@ projects that show it works on this chip:
   hardware H.264 encoder work.
 
 This port builds on both: the Firefly port's kernel patch, device files and Codec2 decoder, and
-the camera patches of the second (with this project's patches on top). Its encoder patches are
-not integrated yet.
+the camera and H.264 encoder patches of the second (with this project's patches on top).
 
 ## Per-component outlook
 
@@ -70,7 +69,7 @@ not integrated yet.
 | Wi-Fi and Bluetooth (AP6356S) | `brcmfmac` and `hci_bcm` work: interface and adapter up at boot | firmware, NVRAM and Bluetooth patch file from the owner's own stock image ([../android/extract-files.sh](../android/extract-files.sh)); Wi-Fi joins a WPA2 network on 2.4 GHz, Bluetooth pairs |
 | Audio codec (RT3261) | `rt5640` driver with patches 0005 and 0006 | done: microphone route set at boot, HDMI playback, both at once |
 | Camera (IMX317) | driver ported ([../kernel/drivers/imx317.c](../kernel/drivers/imx317.c)), streams through `rkisp1`; exposure and white balance by `hello-camerad` | works in Android, with colour correction and lens shading from the module's own calibration ([logs/2026-12-03-camera-colour.md](logs/2026-12-03-camera-colour.md)) and noise reduction and sharpening by sensor gain ([logs/2026-12-03-camera-noise.md](logs/2026-12-03-camera-noise.md)); sharpness on a test target remains |
-| H.264 encoding for calls | out-of-tree patches; the 6.18 tree here has only the encoder's JPEG mode | integrate the patches and write a Codec2 encoder for them. Lower priority: the meeting apps checked so far encode in software |
+| H.264 encoding | out-of-tree patches (RFC interface) | kernel part done: the hardware encodes 1080p in 19 ms per frame ([logs/2026-12-03-h264-encode.md](logs/2026-12-03-h264-encode.md)). A Codec2 encoder for apps is still to write; WebRTC-based meeting apps would not use it (vendor list), camera recording would |
 | H.264 decoding | works: Codec2 decoder from the Firefly port on the `hantro-vpu` driver | done: 1080p at 44 frames per second ([logs/2026-12-03-video-decode.md](logs/2026-12-03-video-decode.md)); apps decoding to the screen need an SELinux rule for the codec service, added ([logs/2026-12-03-webrtc-loopback.md](logs/2026-12-03-webrtc-loopback.md)) |
 | IR remote, case buttons | `gpio-ir-recv` with the stock key table as kernel map `rc-hello` (patch 0007); both case buttons in `gpio-keys` | the power button puts Android in standby (display and HDMI off, system running); pressing the buttons by hand remains |
 | Accelerometer (MMA8452) | `mma8452` IIO driver | done for the camera: `hello-camerad` reads it and the camera HAL turns the picture when the HELLO hangs upside down (AOSP patch 0003) |

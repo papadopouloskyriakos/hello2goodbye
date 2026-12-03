@@ -42,6 +42,33 @@ if [ ! -d "$linux" ]; then
         for p in 0002 0003 0004 0006 0007 0008; do
             patch -p1 -s < "$(ls "$work"/media/patches/camera/$p-*.patch)"
         done
+        # H.264 encoding on the RK3288's Hantro H1 (RFC stateless encoder uAPI; 0001-0006 carry
+        # the shared encoder code, 0012 and 0014 are debug only). Hunks that only add blank lines
+        # are dropped: one of them (0002, rk3288_vpu_hw_init) clashes with the Firefly patch.
+        for p in 0001 0002 0003 0004 0005 0006 0007 0008 0009 0010 0011 0013; do
+            python3 - "$(ls "$work"/media/patches/h264enc/$p-*.patch)" <<'PY' | patch -p1 -s
+import re, sys
+out, hunk = [], None
+def flush():
+    if hunk is not None:
+        added = [l for l in hunk[1:] if l.startswith("+")]
+        removed = [l for l in hunk[1:] if l.startswith("-")]
+        if removed or any(l.strip() != "+" for l in added):
+            out.extend(hunk)
+for line in open(sys.argv[1]).read().split("\n"):
+    if line.startswith("@@ "):
+        flush(); hunk = [line]
+    elif hunk is not None and (line[:1] in (" ", "+", "-") or line == ""):
+        if line.startswith("--- ") or line == "-- ":
+            flush(); hunk = None; out.append(line)
+        else:
+            hunk.append(line)
+    else:
+        flush(); hunk = None; out.append(line)
+flush()
+sys.stdout.write("\n".join(out))
+PY
+        done
         for p in "$here"/patches/*.patch; do patch -p1 -s < "$p"; done
         echo 'obj-$(CONFIG_VIDEO_IMX317) += imx317.o' >> drivers/media/i2c/Makefile
         python3 - drivers/media/i2c/Kconfig <<'PY'
