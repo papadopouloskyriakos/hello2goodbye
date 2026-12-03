@@ -1,0 +1,37 @@
+ASoC: rt5640: optionally keep the IN2 capture path powered ("realtek,in2-capture-always-on")
+
+On the Solaborate HELLO the microphone front end feeds codec input IN2 (differential). With the
+capture path powered per stream by DAPM, every recording starts with a settling transient: the
+first 4 ms at negative full scale, an overshoot to about +18000 until 12 ms, then a DC offset
+that decays to zero by about 50 ms (measured 2026-12-03 on two captures, identical shape). In
+a call this is an audible click whenever an app opens the microphone.
+
+A board sets the bool "realtek,in2-capture-always-on" to keep LDO2, boost stage 2, both record
+mixers and both ADCs powered from component probe on (snd_soc_component_force_enable_pin, the
+mechanism the driver already uses for MICBIAS1 during jack detection). The digital filters and
+the I2S interface are still powered per stream.
+
+--- a/sound/soc/codecs/rt5640.c	2026-12-03 02:14:19.852650187 +0000
++++ b/sound/soc/codecs/rt5640.c	2026-12-03 02:14:19.958650119 +0000
+@@ -2762,6 +2762,21 @@
+ 	if (device_property_read_u32(component->dev, "realtek,bclk1-pll-fs", &val) == 0)
+ 		rt5640->bclk1_pll_fs = val;
+ 
++	/*
++	 * Keep the analog capture path from IN2 to the ADCs powered while the card exists. When
++	 * DAPM powers it per stream, a board with an AC-coupled front end on IN2 records a
++	 * settling transient (full scale, about 50 ms) at the start of every capture.
++	 */
++	if (device_property_read_bool(component->dev, "realtek,in2-capture-always-on")) {
++		static const char * const pins[] = {
++			"LDO2", "BST2", "RECMIXL", "RECMIXR", "ADC L", "ADC R",
++		};
++		int i;
++
++		for (i = 0; i < ARRAY_SIZE(pins); i++)
++			snd_soc_component_force_enable_pin(component, pins[i]);
++	}
++
+ 	if (device_property_read_u32(component->dev,
+ 				     "realtek,jack-detect-source", &val) == 0) {
+ 		if (val <= RT5640_JD_SRC_HDA_HEADER)

@@ -280,6 +280,8 @@
 		reg = <0x1c>;
 		realtek,bclk1-pll-fs = <64>;
 		realtek,in2-differential;
+		/* no click at capture start (patch 0006; verified 2026-12-03) */
+		realtek,in2-capture-always-on;
 		#sound-dai-cells = <0>;
 	};
 };
