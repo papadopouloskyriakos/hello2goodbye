@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Codec2 service with the RK3288's hardware H.264 encoder (Hantro H1). Needs a kernel with the
+// H1 H.264 encoder patches (kernel/build-test-kernel.sh).
+
+cc_binary {
+    name: "android.hardware.media.c2-service-hello",
+    relative_install_path: "hw",
+    vendor: true,
+    compile_multilib: "32",
+    srcs: [
+        "H1Encoder.cpp",
+        "H264Headers.cpp",
+        "HelloAvcEncoder.cpp",
+        "HelloComponentStore.cpp",
+        "RateControl.cpp",
+        "main.cpp",
+    ],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+    shared_libs: [
+        "android.hardware.media.c2-V1-ndk",
+        "libavservices_minijail",
+        "libbase",
+        "libbinder_ndk",
+        "libcodec2_aidl",
+        "libcodec2_hal_common",
+        "libcodec2_soft_common",
+        "libcodec2_vndk",
+        "liblog",
+        "libsfplugin_ccodec_utils",
+        "libstagefright_foundation",
+        "libutils",
+        "libyuv",
+    ],
+    init_rc: ["android.hardware.media.c2-service-hello.rc"],
+    vintf_fragments: ["android.hardware.media.c2-service-hello.xml"],
+    required: [
+        "android.hardware.media.c2-hello-default-seccomp_policy",
+        "android.hardware.media.c2-hello-extended-seccomp_policy",
+    ],
+}
+
+prebuilt_etc {
+    name: "android.hardware.media.c2-hello-default-seccomp_policy",
+    src: ":android.hardware.media.c2-default-seccomp_policy",
+    sub_dir: "seccomp_policy",
+    vendor: true,
+}
+
+prebuilt_etc {
+    name: "android.hardware.media.c2-hello-extended-seccomp_policy",
+    src: "android.hardware.media.c2-hello-extended-seccomp_policy",
+    sub_dir: "seccomp_policy",
+    vendor: true,
+}
+
+// Host test of the SPS/PPS writer and the rate control (no hardware).
+cc_test_host {
+    name: "hello_codec2_host_test",
+    srcs: [
+        "H264Headers.cpp",
+        "RateControl.cpp",
+        "host_test.cpp",
+    ],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+    test_options: {
+        unit_test: false,
+    },
+}

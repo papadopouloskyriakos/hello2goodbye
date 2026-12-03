@@ -15,6 +15,9 @@ licence in an SPDX header (GPL-2.0+ OR MIT), which takes precedence over the
 Apache licence for those files. The U-Boot patch and the files under
 bootloader/ that are combined with U-Boot are GPL-2.0-or-later, as marked in
 their SPDX headers.
+android/device/solaborate/hello/codec2/h1_h264_uapi.h copies declarations from the
+Linux kernel's user-space API headers (with the rk3288-mainline-media encoder patches) and is
+GPL-2.0 WITH Linux-syscall-note, as marked in its SPDX header.
 
 The build scripts download, but this repository does not contain: U-Boot,
 Linux, BusyBox, the Firefly-RK3288 Android port, and Rockchip's DDR

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- RK3288 hardware H.264 encoder (Hantro H1). Measured 2026-12-03 with scripts/h264enc-test:
+     8.8 ms per 720p frame and 19.3 ms per 1080p frame in the hardware. -->
+<MediaCodecs>
+    <Encoders>
+        <MediaCodec name="c2.hello.h264.encoder" type="video/avc">
+            <Limit name="size" min="96x96" max="1920x1088" />
+            <Limit name="alignment" value="2x2" />
+            <Limit name="block-size" value="16x16" />
+            <Limit name="blocks-per-second" min="1" max="244800" />
+            <Limit name="bitrate" range="16000-40000000" />
+            <Limit name="concurrent-instances" max="2" />
+            <Limit name="performance-point-1280x720" value="60" />
+            <Limit name="performance-point-1920x1080" value="30" />
+            <Feature name="bitrate-modes" value="VBR,CBR" />
+        </MediaCodec>
+    </Encoders>
+</MediaCodecs>

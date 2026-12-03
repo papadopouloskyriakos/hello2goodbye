@@ -6,3 +6,5 @@ android.hardware.camera.provider.ICameraProvider/external/0 u:object_r:hal_camer
 mapper/minigbm u:object_r:hal_graphics_mapper_service:s0
 # The non-secure gatekeeper also serves the shared secret (as on Cuttlefish).
 android.hardware.security.sharedsecret.ISharedSecret/gatekeeper u:object_r:hal_gatekeeper_service:s0
+# The hardware H.264 encoder's Codec2 store (codec2/).
+android.hardware.media.c2.IComponentStore/hello u:object_r:hal_codec2_service:s0

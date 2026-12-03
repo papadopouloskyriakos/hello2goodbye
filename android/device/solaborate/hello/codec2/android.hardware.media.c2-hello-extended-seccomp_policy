@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: Apache-2.0
+# Syscalls the hello Codec2 service needs beyond AOSP's default Codec2 policy for arm
+# (android.hardware.media.c2-default-arm.policy): the 64-bit time variants that 32-bit bionic
+# uses, poll on the encoder, and the looper (epoll, eventfd) of SimpleC2Component. The same list
+# as the Firefly port's decoder service, which runs on this device with the same libraries.
+statx: 1
+faccessat2: 1
+poll: 1
+ppoll_time64: 1
+epoll_create1: 1
+epoll_ctl: 1
+epoll_pwait: 1
+eventfd2: 1
+dup3: 1
+fcntl64: 1
+clock_gettime64: 1
+clock_nanosleep: 1
+clock_nanosleep_time64: 1
+sched_getaffinity: 1
+sysinfo: 1
+uname: 1
+futex_time64: 1
+set_robust_list: 1
+clone3: 1
+membarrier: 1
+# Not here: syscalls that the default policy already filters by argument (mremap, mmap2, ...).
+# minijail names an argument filter's jump label after the syscall, so a second filtered rule
+# for the same syscall is a duplicate label and the whole policy fails to load (external/minijail
+# syscall_filter.c, bpf.c); the service then aborts at start.

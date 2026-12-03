@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+# As AOSP's and the Firefly port's Codec2 services: user mediacodec, which may open the video
+# and media device nodes (/dev/video*, /dev/media*).
+service vendor.media.c2.hello /vendor/bin/hw/android.hardware.media.c2-service-hello
+    class hal
+    user mediacodec
+    group camera graphics drmrpc media
+    ioprio rt 4
+    task_profiles ProcessCapacityHigh

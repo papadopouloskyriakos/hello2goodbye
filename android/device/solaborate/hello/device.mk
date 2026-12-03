@@ -109,14 +109,22 @@ PRODUCT_PRODUCT_PROPERTIES += sys.use_memfd=true
 # persist.logd.size* except on automotive and desktop builds (system/logging/logd/LogSize.cpp,
 # b/196856709) and keeps 256 KiB per buffer. For a longer log, run `logcat -G 4M` (until reboot).
 
-# Codec2 service with FFmpeg and the RK3288 hardware decoder (from the Firefly port)
+# Codec2 services: FFmpeg with the RK3288 hardware decoder (from the Firefly port), and the
+# hardware H.264 encoder (codec2/). The vendor codec list includes both.
 PRODUCT_PACKAGES += \
     android.hardware.media.c2-service-firefly \
     firefly-vpu-probe \
-    firefly-hwdecode
+    firefly-hwdecode \
+    android.hardware.media.c2-service-hello
 PRODUCT_COPY_FILES += \
-    $(FIREFLY_DEVICE_PATH)/media/media_codecs.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs.xml \
-    $(FIREFLY_DEVICE_PATH)/media/media_codecs_firefly.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_firefly.xml
+    $(HELLO_DEVICE_PATH)/codec2/media_codecs.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs.xml \
+    $(FIREFLY_DEVICE_PATH)/media/media_codecs_firefly.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_firefly.xml \
+    $(HELLO_DEVICE_PATH)/codec2/media_codecs_hello.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_hello.xml
+
+# Input surfaces (screen recording, MediaRecorder from a surface) made by the framework, as on
+# AOSP's reference boards (cuttlefish, dragonboard, yukawa, goldfish). The default asks for the
+# OMX input surface, and with no OMX service screenrecord crashed in CCodec::createInputSurface.
+PRODUCT_VENDOR_PROPERTIES += debug.stagefright.c2inputsurface=-1
 
 $(call inherit-product, $(SRC_TARGET_DIR)/product/updatable_apex.mk)
 # App heap sizes for 2 GB of RAM. The Firefly port's 1 GB profile gives apps 80 MB, below the 96 MB

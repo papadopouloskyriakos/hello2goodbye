@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Hardware H.264 encoder service (codec2/). It runs as mediacodec, like the Firefly port's
+# decoder service, so the device nodes are already allowed (AOSP: video_device; Firefly port:
+# /dev/media*). It finds the encoder by the video node names in sysfs (genfs_contexts).
+r_dir_file(mediacodec, sysfs_hello_v4l)

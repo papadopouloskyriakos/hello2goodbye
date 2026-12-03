@@ -93,6 +93,7 @@ DEVICE_MANIFEST_FILE := $(FIREFLY_DEVICE_PATH)/manifest.xml
 DEVICE_MANIFEST_FILE += $(HELLO_DEVICE_PATH)/camera/android.hardware.camera.provider-V1-external-service.xml
 DEVICE_MATRIX_FILE := $(FIREFLY_DEVICE_PATH)/compatibility_matrix.xml
 DEVICE_FRAMEWORK_COMPATIBILITY_MATRIX_FILE += $(FIREFLY_DEVICE_PATH)/media/framework-compatibility-matrix.xml
+DEVICE_FRAMEWORK_COMPATIBILITY_MATRIX_FILE += $(HELLO_DEVICE_PATH)/codec2/framework-compatibility-matrix.xml
 BOARD_VENDOR_SEPOLICY_DIRS += $(FIREFLY_DEVICE_PATH)/sepolicy/vendor
 BOARD_VENDOR_SEPOLICY_DIRS += $(HELLO_DEVICE_PATH)/sepolicy
 

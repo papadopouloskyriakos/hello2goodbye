@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Vendor codecs: the Firefly port's hardware H.264 decoder and the HELLO's hardware H.264
+     encoder. AOSP's software codecs come from the media APEX. -->
+<MediaCodecs>
+    <Include href="media_codecs_firefly.xml" />
+    <Include href="media_codecs_hello.xml" />
+</MediaCodecs>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- AOSP's framework matrix knows the store names default*, vendor*_software and software; the
+     device manifest may declare "hello" only if the framework matrix lists it. -->
+<compatibility-matrix version="1.0" type="framework">
+    <hal format="aidl" optional="true">
+        <name>android.hardware.media.c2</name>
+        <version>1</version>
+        <interface>
+            <name>IComponentStore</name>
+            <instance>hello</instance>
+        </interface>
+    </hal>
+</compatibility-matrix>
