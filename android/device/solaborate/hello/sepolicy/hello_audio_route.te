@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+# Codec capture route at boot (audio/hello-audio-route.c)
+type hello_audio_route, domain;
+type hello_audio_route_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(hello_audio_route)
+allow hello_audio_route audio_device:dir r_dir_perms;
+allow hello_audio_route audio_device:chr_file rw_file_perms;
+allow hello_audio_route proc_asound:dir r_dir_perms;
+allow hello_audio_route proc_asound:file r_file_perms;

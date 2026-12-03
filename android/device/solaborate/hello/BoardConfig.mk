@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 #
-# Board configuration for the Solaborate HELLO. Graphics (Mesa Panfrost, minigbm, drm_hwcomposer),
-# the Codec2 FFmpeg service and the audio HAL come from the Firefly-RK3288 Android port, which must
-# be installed into the same tree (device/firefly/rk3288).
+# Board configuration for the Solaborate HELLO. Graphics (Mesa Panfrost, minigbm, drm_hwcomposer)
+# and the Codec2 FFmpeg service come from the Firefly-RK3288 Android port, which must be installed
+# into the same tree (device/firefly/rk3288). Audio uses AOSP's default HAL (device.mk).
 HELLO_DEVICE_PATH := device/solaborate/hello
 FIREFLY_DEVICE_PATH := device/firefly/rk3288
 

@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SPDX-License-Identifier: Apache-2.0
+
+  Audio policy for the Solaborate HELLO, served by AOSP's default AIDL audio HAL
+  (com.android.hardware.audio). One ALSA card, "HELLO" (simple-audio-card in rk3288-hello.dts):
+    PCM 0: RT5640-family codec on I2S0. Capture only: the microphone front end feeds codec input
+           IN2 (one mono channel, duplicated to left and right). Nothing is connected to its outputs.
+    PCM 1: HDMI audio (hdmi-codec on the same I2S0). The only audio output the HELLO has.
+  The default HAL takes the ALSA card and device from addresses of the form CARD_<n>_DEV_<m>
+  (StreamPrimary::getCardAndDeviceId). The microphone's address is not used: the HAL's XML
+  converter renames every built-in microphone to "bottom" (XsdcConversion.cpp), and an address
+  without CARD_ falls back to card 0, device 0, which is the microphone PCM here.
+
+  The HDMI output is declared as the built-in speaker, not as an HDMI device: the HELLO always
+  drives a TV, and Android's list of communication devices (used by video-call apps through
+  AudioManager.setCommunicationDevice) contains the built-in speaker but not HDMI or bus devices.
+
+  Only 48 kHz, 16-bit stereo is offered in both directions: the RK3288 I2S captures two channels at
+  minimum, and AudioFlinger converts rate and channel count for apps that ask for something else.
+
+  Verified 2026-12-03: the HAL runs, Android records from the microphone (Camera video, AAC
+  track with room sound). HDMI output opens PCM 1; nobody has listened yet (the bench display has
+  no audio, ELD sad_count 0).
+-->
+<audioPolicyConfiguration version="7.0" xmlns:xi="http://www.w3.org/2001/XInclude">
+    <globalConfiguration speaker_drc_enabled="false"/>
+    <modules>
+        <module name="primary" halVersion="3.0">
+            <attachedDevices>
+                <item>Speaker</item>
+                <item>Built-In Mic</item>
+            </attachedDevices>
+            <defaultOutputDevice>Speaker</defaultOutputDevice>
+            <mixPorts>
+                <mixPort name="primary output" role="source" flags="AUDIO_OUTPUT_FLAG_PRIMARY">
+                    <profile name="" format="AUDIO_FORMAT_PCM_16_BIT"
+                             samplingRates="48000" channelMasks="AUDIO_CHANNEL_OUT_STEREO"/>
+                </mixPort>
+                <mixPort name="primary input" role="sink">
+                    <profile name="" format="AUDIO_FORMAT_PCM_16_BIT"
+                             samplingRates="48000" channelMasks="AUDIO_CHANNEL_IN_STEREO"/>
+                </mixPort>
+            </mixPorts>
+            <devicePorts>
+                <devicePort tagName="Speaker" type="AUDIO_DEVICE_OUT_SPEAKER" role="sink"
+                            address="CARD_0_DEV_1">
+                    <profile name="" format="AUDIO_FORMAT_PCM_16_BIT"
+                             samplingRates="48000" channelMasks="AUDIO_CHANNEL_OUT_STEREO"/>
+                </devicePort>
+                <devicePort tagName="Built-In Mic" type="AUDIO_DEVICE_IN_BUILTIN_MIC" role="source"
+                            address="CARD_0_DEV_0">
+                    <profile name="" format="AUDIO_FORMAT_PCM_16_BIT"
+                             samplingRates="48000" channelMasks="AUDIO_CHANNEL_IN_STEREO"/>
+                </devicePort>
+            </devicePorts>
+            <routes>
+                <route type="mix" sink="Speaker" sources="primary output"/>
+                <route type="mix" sink="primary input" sources="Built-In Mic"/>
+            </routes>
+        </module>
+        <xi:include href="r_submix_audio_policy_configuration.xml"/>
+        <!-- The HAL's VINTF fragment declares IModule/bluetooth, so the module must exist.
+             Classic Bluetooth (A2DP, hearing aid): the AP6356S has no LE Audio. -->
+        <xi:include href="bluetooth_audio_policy_configuration_7_0.xml"/>
+    </modules>
+    <xi:include href="audio_policy_volumes.xml"/>
+    <xi:include href="default_volume_tables.xml"/>
+</audioPolicyConfiguration>

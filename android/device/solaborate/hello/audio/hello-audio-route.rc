@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0
+# Codec capture route for the HELLO's microphone (see hello-audio-route.c).
+service vendor.hello-audio-route /vendor/bin/hello-audio-route
+    class core
+    user audioserver
+    group audio
+    oneshot

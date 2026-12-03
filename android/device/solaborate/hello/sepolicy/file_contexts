@@ -3,3 +3,4 @@
 /dev/v4l-subdev[0-9]+        u:object_r:video_device:s0
 /vendor/bin/hello-bootwatch  u:object_r:hello_bootwatch_exec:s0
 /vendor/bin/hello-diag\.sh    u:object_r:hello_diag_exec:s0
+/vendor/bin/hello-audio-route  u:object_r:hello_audio_route_exec:s0

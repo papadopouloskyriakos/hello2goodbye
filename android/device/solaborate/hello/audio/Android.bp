@@ -1,0 +1,9 @@
+// SPDX-License-Identifier: Apache-2.0
+cc_binary {
+    name: "hello-audio-route",
+    vendor: true,
+    srcs: ["hello-audio-route.c"],
+    cflags: ["-Wall", "-Wextra", "-Werror"],
+    shared_libs: ["liblog", "libtinyalsa"],
+    init_rc: ["hello-audio-route.rc"],
+}
