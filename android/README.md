@@ -5,6 +5,21 @@ kernel. It reuses the graphics, media and audio parts of the
 [Firefly-RK3288 Android port](https://github.com/hehuang139/android-firefly-rk3288), which must be
 installed into the same AOSP tree; see [../docs/android-port.md](../docs/android-port.md).
 
+Besides our own patches (`aosp-patches/`), the Firefly port's install step changes four AOSP
+projects (its `patches/` directory). Checked 2026-12-03: every source change in the author's AOSP
+tree is one of these or one of ours.
+
+- `system/core`: **an ad-blocking hosts file.** `/system/etc/hosts` sends 32 ad and tracking
+  domains to 0.0.0.0 for every app (Google's ad servers under `doubleclick.net`,
+  `googlesyndication.com` and `adservice.google.com`, and MoPub, InMobi, PubMatic, AdColony and
+  Xiaomi's ad API), selected by the port from AdAway's list (CC BY 3.0). No failure on the HELLO
+  has been traced to it so far (Google sign-in and the four meeting apps start). If an app or link misbehaves, this is
+  a place to look; to drop it, leave the port's `0003-rootdir-adblock-hosts.patch` unapplied.
+- `packages/modules/adb`: adbd no longer falls back to listening on the network when USB fails.
+- `external/minigbm`: the graphics allocator gives up DRM master after opening the display, so
+  the compositor can take it, and allows NV12 textures.
+- `build/soong`: `SOONG_GOMEMLIMIT` and `SOONG_GOGC` limit the build's memory.
+
 Status 2026-12-03: runs on the HELLO, installed on its eMMC; see
 [../docs/verification.md](../docs/verification.md). The images on the HELLO come from this
 configuration, built step by step in the author's AOSP tree (the first full build ran on
