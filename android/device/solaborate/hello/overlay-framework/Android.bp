@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //
-// Framework defaults for a fresh install. Settings already stored on a device are not changed.
+// Framework resources: defaults for a fresh install (res/values; settings already stored on a
+// device are not changed) and the list of WebView providers (res/xml; read at every boot).
 runtime_resource_overlay {
     name: "Hello2goodbyeFrameworkDefaults",
     resource_dirs: ["res"],

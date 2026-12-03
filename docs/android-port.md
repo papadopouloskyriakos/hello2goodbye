@@ -120,6 +120,11 @@ a Google sign-in work on the HELLO, and Meet installs from the Play Store and st
 installs from the Play Store as a 32-bit app and starts (no call yet). The fallback for any app that does not
 work is its web client.
 
+Web pages inside apps (sign-in screens, help pages) use WebView. AOSP's built-in WebView is
+frozen at the version in the image; with the Play Store, Google's WebView can be installed and
+chosen instead, and then updates like any app (verified 2026-12-03, version 158:
+[logs/2026-12-03-webview.md](logs/2026-12-03-webview.md)).
+
 ## Order of work
 
 1. Build host and sources.

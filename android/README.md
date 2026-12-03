@@ -34,5 +34,12 @@ partition (`HELLO_GAPPS=false` builds without them). Google licenses these apps 
 of certified devices; whether a Google account can sign in on a HELLO is tested in
 [../docs/logs/2026-12-03-google-apps.md](../docs/logs/2026-12-03-google-apps.md).
 
+WebView: the image has AOSP's WebView, which never gets updates. With the Play Store, install
+"Android System WebView" (`com.google.android.webview`) from it and choose it once in Developer
+options > WebView implementation (or
+`adb shell cmd webviewupdate set-webview-implementation com.google.android.webview`). The Play
+Store keeps it up to date from then on; the built-in WebView stays the fallback
+([../docs/logs/2026-12-03-webview.md](../docs/logs/2026-12-03-webview.md)).
+
 The kernel and device tree for `device/solaborate/hello/prebuilts/` come from
 `kernel/build-test-kernel.sh --android`.
