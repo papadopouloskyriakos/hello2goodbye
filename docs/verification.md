@@ -7,7 +7,7 @@ a reboot, not a power cycle. Details and command output in `docs/logs/2026-12-03
 
 | Component | Result | Evidence |
 |---|---|---|
-| Boot | **Pass** | Boot ROM -> Rockchip DDR blob + our SPL -> U-Boot -> Android 17 from the eMMC; `sys.boot_completed=1` 55-56 s after a reboot, 5 of 5 reboots with one kernel start each. The boot disk is named by partition UUID: before that, 9 of 10 boots without the author's debug settings restarted ([logs/2026-12-03-boot-race.md](logs/2026-12-03-boot-race.md)) |
+| Boot | **Pass** | Boot ROM -> Rockchip DDR blob + our SPL -> U-Boot -> Android 17 from the eMMC; `sys.boot_completed=1` 51-56 s after a reboot (U-Boot without network console since 2026-12-03; before that 5 of 5 reboots with one kernel start each). The boot disk is named by partition UUID: before that, 9 of 10 boots without the author's debug settings restarted ([logs/2026-12-03-boot-race.md](logs/2026-12-03-boot-race.md)) |
 | CPU under load | **Pass** | Four cores busy for 5 minutes: 1.608 GHz for the first 140 s, then the thermal governor held the CPU at 68-71 C (trip point 70 C) at 1.2-1.512 GHz; no resets, no kernel errors. After a reboot, not yet after a power cycle |
 | Serial number | **Pass** | From the SoC's eFuse CPU ID via U-Boot: device tree `/serial-number`, `ro.serialno`, adb serial |
 | HDMI video | **Pass** | 1920x1080 on a DELL E2414H through the kernel display driver and drm_hwcomposer |

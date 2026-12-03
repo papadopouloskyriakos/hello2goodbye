@@ -18,6 +18,9 @@
 # 6666 of that PC as well (U-Boot takes an address by DHCP), and passes the kernel a netconsole
 # setting for the same port through ${hello_kernel_debug}, which the card's extlinux.conf appends.
 # Receive it with `socat -u udp-recv:6666 -` or `nc -u -l 6666`.
+# For development only: U-Boot then runs DHCP at every boot and sends its console to the network
+# whether or not DHCP succeeded. Without an Ethernet link that costs at least DHCP's 28 s; not
+# tested. The installed system uses the build without it (2026-12-03).
 #   --storage:   U-Boot for a boot medium instead of RAM (hello-storage.config): idbloader.img
 #                (Rockchip DDR blob + SPL, for sector 64), u-boot-dtb.img (for sector 16384) and
 #                hello-storage-test-loader.bin, which runs that same SPL over USB (`db`) so it can

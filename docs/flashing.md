@@ -5,13 +5,16 @@ both run on the author's unit:
 
 - **From a microSD card**, leaving the eMMC and the stock system untouched. Verified 2026-12-02,
   with the difference noted below.
-- **On the HELLO's own eMMC**, replacing the stock system and its bootloader. Verified 2026-12-03,
-  with the same difference.
+- **On the HELLO's own eMMC**, replacing the stock system and its bootloader. Verified 2026-12-03.
 
 The difference: the author's bootloaders were built with `HELLO_NETCONSOLE=<PC address>` set,
 which adds a network console that sends U-Boot's messages to that PC (and offers the kernel the
-same through `${hello_kernel_debug}`, which the eMMC's `extlinux.conf` no longer uses since
-2026-12-03). The plain builds named below have not been run on a device.
+same through `${hello_kernel_debug}`). That build runs DHCP at every boot, so it is for
+development only. Since 2026-12-03 the eMMC runs U-Boot proper (sector 16384) from the plain
+`--storage` build named below (verified with four reboots,
+[logs/2026-12-03-boot-logo.md](logs/2026-12-03-boot-logo.md)); its SPL (sector 64) is still the
+one built with the network console, which the SPL does not use. The card was only run with the
+network console builds.
 
 Since 2026-12-03 the eMMC's kernel command line names the boot disk by its boot partition's UUID
 (`androidboot.boot_part_uuid`): with the system on both the eMMC and a microSD card, Android
