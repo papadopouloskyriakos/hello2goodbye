@@ -21,7 +21,7 @@ Not affiliated with Solaborate. Everything here was worked out on one unit owned
 Verified 2026-12-03, on one unit: **Android 17 runs on the HELLO from its own eMMC**, on a
 mainline Linux 6.18 kernel and a current U-Boot. Working: the camera (preview and 720p video),
 the microphone, HDMI video, Ethernet. HDMI audio plays but has not been heard yet; Wi-Fi and
-Bluetooth come up at boot but have not been connected or paired yet. Zoom installs and starts.
+Bluetooth find networks and devices but have not been connected or paired yet. Zoom installs and starts.
 Results per component: [docs/verification.md](docs/verification.md). There is no release to download yet;
 [docs/flashing.md](docs/flashing.md) explains how to build and install it yourself, and
 [docs/android-port.md](docs/android-port.md) what is still missing.

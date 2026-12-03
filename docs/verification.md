@@ -15,8 +15,8 @@ a reboot, not a power cycle. Details and command output in `docs/logs/2026-12-03
 | Microphone | **Pass** | Codec IN2 through the AOSP audio HAL: Camera video carries room sound; quiet room about -49 dBFS. No click at the start of a recording (patch 0006) |
 | Camera | **Pass** | IMX317 through the RK3288 ISP: 640x480, 1280x720 and 1920x1080 advertised; preview; Camera app records 1280x720 H.264 at about 27 fps with AAC sound |
 | Ethernet | **Pass** | DHCP and internet access; MAC fixed (derived from the CPU ID), same after two reboots |
-| Wi-Fi | **Partial** | `wlan0` up with the stock AP6356S firmware at boot; not associated (no network configured) |
-| Bluetooth | **Partial** | Adapter on at boot (BCM4356A2 patch file loaded); no scan or pairing done |
+| Wi-Fi | **Pass (scan)** | Stock AP6356S firmware loaded at boot; a scan found 21 networks on 2.4 GHz and 36 on 5 GHz, strongest -38 dBm. Not associated (no network configured) |
+| Bluetooth | **Pass (scan)** | Adapter on at boot (BCM4356A2 patch file loaded); discovery from the pairing screen found nearby devices. No pairing done |
 | USB device (adb) | **Pass** | adb over the OTG port in every test |
 | USB host | **Not tested** | No USB device plugged in under Android 17 yet |
 | Accelerometer | **Not tested** | No Android sensor HAL for it yet |
