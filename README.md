@@ -18,14 +18,14 @@ Not affiliated with Solaborate. Everything here was worked out on one unit owned
 
 ## Status
 
-Verified 2026-12-03, on one unit: **Android 17 runs on the HELLO from its own eMMC**, on a
-mainline Linux 6.18 kernel and a current U-Boot, with SELinux enforcing. Working: the camera
-(preview and 720p video with sound at about 27 frames per second, also in long recordings), the microphone,
-HDMI video, Ethernet, the LED ring while the camera is on, a home screen made for the remote,
-and the project's own boot logo. HDMI audio plays but has not been heard yet; Wi-Fi and
-Bluetooth find networks and devices but have not been connected or paired yet; the IR receiver
-decodes the HELLO remote's codes, but no real button press has been tried yet. Zoom installs and starts.
-Results per component: [docs/verification.md](docs/verification.md). There is no release to download yet;
+Verified 2026-12-03, on one unit: **Android 17 runs on the HELLO from its own eMMC**, on a mainline
+Linux 6.18 kernel and a current U-Boot, with SELinux enforcing. Working: the camera (preview and
+720p video with sound at about 27 frames per second, also in long recordings), the microphone, HDMI
+video, Ethernet, the LED ring while the camera is on, a home screen made for the remote, and the
+project's own boot logo. Bluetooth pairs with a PC. HDMI audio plays but has not been heard yet;
+Wi-Fi finds networks but has not been connected to one yet; the IR receiver decodes the HELLO
+remote's codes, but no real button press has been tried yet. Zoom installs and starts. Results per
+component: [docs/verification.md](docs/verification.md). There is no release to download yet;
 [docs/flashing.md](docs/flashing.md) explains how to build and install it yourself, and
 [docs/android-port.md](docs/android-port.md) what is still missing.
 
