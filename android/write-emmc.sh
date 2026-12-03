@@ -7,8 +7,8 @@
 #
 # Layout (GPT, names as in device/solaborate/hello/init/fstab.hello), 7456 MiB eMMC:
 #   sectors 0-33 GPT; 64 idbloader.img (DDR blob + SPL; also copies at 1088, 2112, 3136, 4160);
-#   16384 u-boot-dtb.img; then boot 128 MiB FAT, system 1536 MiB, system_ext 256 MiB,
-#   product 384 MiB, vendor 256 MiB, metadata 32 MiB, userdata: the rest.
+#   16384 u-boot-dtb.img; then boot 128 MiB FAT, system 1024 MiB, system_ext 256 MiB,
+#   product 896 MiB, vendor 256 MiB, metadata 32 MiB, userdata: the rest.
 # The boot block is written last: if anything fails before, the eMMC has no boot block and the HELLO
 # keeps booting from its microSD card (or falls back to USB mask ROM).
 #
@@ -39,7 +39,7 @@ for f in idbloader.img u-boot-dtb.img; do [ -s "$ub/$f" ] || { echo "missing $ub
 dtb=${HELLO_DTB:-$(ls "$prod"/dtb/*.dtb "$prod"/*.dtb 2>/dev/null | head -1 || true)}
 [ -s "$dtb" ] || { echo "no device tree found" >&2; exit 1; }
 MiB=$((1024 * 1024))
-declare -A size=([system]=1536 [system_ext]=256 [product]=384 [vendor]=256)
+declare -A size=([system]=1024 [system_ext]=256 [product]=896 [vendor]=256)
 for p in system system_ext product vendor; do
     [ $(stat -c %s "$prod/$p.img") -le $(( ${size[$p]} * MiB )) ] || { echo "$p.img does not fit ${size[$p]} MiB" >&2; exit 1; }
 done
@@ -54,9 +54,9 @@ sfdisk -q --wipe always "$dev" >/dev/null <<TABLE
 label: gpt
 first-lba: 34
 start=32768, size=128MiB, name=boot, type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7
-size=1536MiB, name=system, type=$L
+size=1024MiB, name=system, type=$L
 size=256MiB, name=system_ext, type=$L
-size=384MiB, name=product, type=$L
+size=896MiB, name=product, type=$L
 size=256MiB, name=vendor, type=$L
 size=32MiB, name=metadata, type=$L
 name=userdata, type=$L

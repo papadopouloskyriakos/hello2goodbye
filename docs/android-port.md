@@ -112,9 +112,11 @@ by inspecting the current release packages (`scripts/apkinfo.py`); nothing was i
 
 The real test is installing each app on the device. Done so far (2026-12-03): Zoom 7.2.5,
 installed from Zoom's own download, runs as a 32-bit app and opens in its tablet layout; no call
-made yet. The build contains no Google Play Services. The Google Meet app is expected to need them
-(not tried); Meet would then need either Google's services added by the owner or its web client
-in a browser. Teams
+made yet. Google Meet does need Google Play services: without them it closes after a second
+(tested 2026-12-03). The build contains no Google apps; with MindTheGapps' build tree added by the
+owner (see [../android/README.md](../android/README.md)), Google Play services, the Play Store and
+a Google sign-in work on the HELLO, and Meet installs from the Play Store and starts
+([logs/2026-12-03-google-apps.md](logs/2026-12-03-google-apps.md)); no call made yet. Teams
 is expected to work without them but is not installed yet. The fallback for any app that does not
 work is its web client.
 

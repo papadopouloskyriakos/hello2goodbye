@@ -21,6 +21,18 @@ Status 2026-12-03: runs on the HELLO, installed on its eMMC; see
   system); `update-emmc-partitions.sh` updates single partitions of an installed system. Both
   need the eMMC exported by `bootloader/build-ram-uboot.sh --emmc-reader`; see
   [../docs/flashing.md](../docs/flashing.md).
+- `move-emmc-boundary.sh`: moves the boundary between the system and product partitions of an
+  installed system without touching the user data, e.g. from the first layout (system 1536 MiB,
+  product 384 MiB) to the current one (system 1024 MiB, product 896 MiB), and back.
+
+Google apps (optional, not distributed here): the build contains no Google Play services, and
+some apps (Google Meet among them) do not start without them. To add them, put
+[MindTheGapps](https://github.com/MindTheGapps/vendor_gapps)' build tree, branch `cinnamonbun`
+(Android 17), at `vendor/gapps` in the AOSP tree; `device/solaborate/hello/gapps.mk` then takes
+Google Play services, the Play Store and the calendar and contacts sync into the product
+partition (`HELLO_GAPPS=false` builds without them). Google licenses these apps only to makers
+of certified devices; whether a Google account can sign in on a HELLO is tested in
+[../docs/logs/2026-12-03-google-apps.md](../docs/logs/2026-12-03-google-apps.md).
 
 The kernel and device tree for `device/solaborate/hello/prebuilts/` come from
 `kernel/build-test-kernel.sh --android`.

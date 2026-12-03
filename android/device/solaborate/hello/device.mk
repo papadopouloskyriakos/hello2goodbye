@@ -114,6 +114,13 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/updatable_apex.mk)
 # that CTS (ActivityManagerMemoryClassTest) requires for an extra-large screen at 240 dpi, which is
 # what the HELLO reports on a 1920x1080 TV (1280x720 dp).
 $(call inherit-product, frameworks/native/build/tablet-10in-xhdpi-2048-dalvik-heap.mk)
+# Low-memory killer: when memory is merely short (below lmkd's high watermark, no thrashing or swap
+# shortage) take only cached apps (adj 900 and up), not the previous-app range from 701. lmkd adds
+# each zone's lowmem reserve to its watermarks (system/memory/lmkd/lmkd.cpp calc_zone_watermarks);
+# on this 32-bit board the Normal zone holds 40 MB in reserve against the 1.25 GiB HighMem zone,
+# which the kernel's reclaim does not aim for, so lmkd found memory short with ~1 GB of file cache
+# and killed the hidden WebView renderer of Google's sign-in page (adj 701; 2026-12-03).
+PRODUCT_VENDOR_PROPERTIES += ro.lmk.lowmem_min_oom_score=900
 $(call inherit-product, $(FIREFLY_DEVICE_PATH)/graphics/graphics.mk)
 
 # Boot animation: the hello2goodbye wordmark (bootanimation/make-bootanimation.py)

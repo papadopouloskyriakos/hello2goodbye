@@ -93,7 +93,8 @@ Verified 2026-12-03 with the network-console variants of both bootloaders.
    eMMC. The first boot takes about 5 minutes.
 
 From then on the HELLO starts Android 17 on its own. Our U-Boot looks at the microSD card first:
-a card written by `write-sd-card.sh` is booted instead of the eMMC.
+a card written by `write-sd-card.sh` is booted instead of the eMMC. No card is needed: verified
+2026-12-03 with the slot empty (boot as fast as with a card in it).
 
 ### Updating an installed system
 
@@ -107,6 +108,21 @@ Verified 2026-12-03 (used for every change since the install).
 3. `sudo android/update-emmc-partitions.sh /dev/sdX system=<image> vendor=<image> boot/boot/zImage=<file> ...`
    writes only the named partitions or boot files, and reads each back. userdata is kept.
 4. Eject the disk; the HELLO boots the updated system.
+
+### Moving to the current partition sizes
+
+Verified 2026-12-03 (on the one installed unit; the way back was tested on a disk image only).
+
+Installations before 2026-12-03 have system 1536 MiB and product 384 MiB; builds since then
+need system 1024 MiB and product 896 MiB (room for the optional Google apps, see
+[../android/README.md](../android/README.md)). With the eMMC exported as in steps 1 and 2 above:
+
+    sudo android/move-emmc-boundary.sh /dev/sdX 1024 system=<system.img> system_ext=<system_ext.img> product=<product.img>
+
+It saves the old partition table, rewrites only the system, system_ext and product entries
+(boot, vendor, metadata and userdata keep their place, content and identifiers), then writes the
+three images and reads them back. The images must be of the new sizes for system and product; the
+same command with 1536 and images of the old sizes goes back.
 
 ### Trying a boot configuration
 

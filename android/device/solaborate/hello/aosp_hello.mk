@@ -25,6 +25,15 @@ PRODUCT_PACKAGES += \
 $(call inherit-product, $(SRC_TARGET_DIR)/product/media_vendor.mk)
 $(call inherit-product, device/solaborate/hello/device.mk)
 
+# Optional Google apps: only when MindTheGapps is present at vendor/gapps (see gapps.mk).
+# HELLO_GAPPS=false builds without them even then.
+ifneq ($(wildcard vendor/gapps/arm/Android.bp),)
+HELLO_GAPPS ?= true
+endif
+ifeq ($(HELLO_GAPPS),true)
+$(call inherit-product, device/solaborate/hello/gapps.mk)
+endif
+
 PRODUCT_PACKAGES += \
     netutils-wrapper-1.0 \
     libaudiopolicyengineconfigurable \

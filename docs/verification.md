@@ -31,6 +31,8 @@ a reboot, not a power cycle. Details and command output in `docs/logs/2026-12-03
 | Boot logo | **Pass** | The project's wordmark, centred, from about 1 s after the kernel starts until Android's boot animation (also the wordmark) takes over at 16 s; seen in the framebuffer dump ([logs/2026-12-03-boot-logo.md](logs/2026-12-03-boot-logo.md)) |
 | Watchdog | **Pass** | Hardware watchdog (armed by our SPL) is fed by the kernel; when feeding stops it resets the board after 89 s and Android boots again by itself ([logs/2026-12-03-watchdog.md](logs/2026-12-03-watchdog.md)) |
 | Swap | **Pass** | 512 MiB zram swap active at boot under enforcing |
+| Google apps (optional) | **Pass** | With MindTheGapps' core (owner-supplied, not distributed): Google Play services 26.11 starts from its APEX, check-in with Google succeeds, a Google account with 2-Step Verification signs in, the Play Store installs an app ([logs/2026-12-03-google-apps.md](logs/2026-12-03-google-apps.md)) |
+| Google Meet 385.0 | **Partial** | Installed from the Play Store as a 32-bit app, starts and stays open (without Google Play services it closed after a second); no call made yet |
 | Zoom Workplace 7.2.5 | **Partial** | Installs as a 32-bit app (`armeabi-v7a`) and opens in its tablet layout, landscape; no call made yet |
 | SELinux enforcing | **Pass** | Enforcing from boot (no `androidboot.selinux` argument). Settings, a Camera app recording with sound, a Wi-Fi scan, Bluetooth discovery, Zoom's start and an adb root shell work, with no denial while they ran. Denials left at boot are in AOSP's own domains ([logs/2026-12-03-selinux.md](logs/2026-12-03-selinux.md)) |
 
