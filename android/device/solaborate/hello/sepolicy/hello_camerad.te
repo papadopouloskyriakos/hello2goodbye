@@ -24,3 +24,6 @@ init_daemon_domain(hello_diag)
 # mostly kernel threads (584 of 886 hello_diag denials in the first two minutes after a boot,
 # 2026-12-03), pushing other messages out of the log buffer. They carry no information.
 dontaudit hello_diag domain:dir search;
+# Its "getprop" reads every property area. Permissive mode logs one denial per property type,
+# 245 distinct records in the first round after a boot (2026-12-03). Also no information.
+dontaudit hello_diag property_type:file { getattr open map read };
