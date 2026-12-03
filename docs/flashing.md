@@ -142,4 +142,4 @@ The Wi-Fi and Bluetooth firmware, the Wi-Fi calibration and the camera module's 
 belong to their manufacturers and are not distributed here. `android/extract-files.sh` takes them
 from your own backup; it converts the camera calibration (`/etc/IMX317.xml`) for `hello-camerad`
 with `android/device/solaborate/hello/camera/make-camera-tuning.py`. Without that file the camera
-works without colour correction and lens shading correction.
+works without colour correction, lens shading correction and the noise reduction pre-filter.

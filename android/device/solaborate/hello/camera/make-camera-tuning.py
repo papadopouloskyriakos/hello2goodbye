@@ -9,7 +9,9 @@ unchanged. This script keeps what hello-camerad uses, for one sensor resolution:
 
   - per illuminant: the white balance gains, the colour correction matrix at saturation 100 and
     the lens shading tables at full and at reduced vignetting correction;
-  - the lens shading sector sizes, and how the vignetting correction falls with sensor gain.
+  - the lens shading sector sizes, and how the vignetting correction falls with sensor gain;
+  - the noise reduction pre-filter (DPF): the noise level curve, the spatial sigmas and how the
+    filter strength follows the sensor gain.
 
 The calibration belongs to the module's maker: the output is not distributed with hello2goodbye.
 android/extract-files.sh runs this script on the owner's own stock backup.
@@ -106,6 +108,24 @@ def main():
         for level in levels:
             for ch, _ in CHANNELS:
                 out.append("lsc %d %s %s" % (level, ch, " ".join(str(v) for v in tables[level][ch])))
+
+    # noise reduction pre-filter for this resolution
+    dpf = [c for c in sensor.find("DPF") if text(c.find("resolution")) == res]
+    if len(dpf) != 1:
+        sys.exit("expected one DPF profile for " + res)
+    d = dpf[0]
+    nll = [int(v) for v in numbers(d.find("nll_coeff_n"))]
+    seg = int(numbers(d.find("NLL_SEGMENTATION"))[0])
+    if len(nll) != 17 or seg not in (0, 1) or any(v < 0 or v > 4095 for v in nll):
+        sys.exit("unexpected DPF noise level curve")
+    # the noise function gains only matter in a gain mode the stock engine does not use
+    if numbers(d.find("NlGains")) != [1, 1, 1, 1]:
+        print("note: DPF noise function gains are not 1; ignored")
+    out.append("dpf %d %s %s %s %s" % (seg, fmt(numbers(d.find("SigmaGreen"))[0]),
+                                      fmt(numbers(d.find("SigmaRedBlue"))[0]),
+                                      fmt(numbers(d.find("Gradient"))[0]),
+                                      fmt(numbers(d.find("Offset"))[0])))
+    out.append("dpf_nll " + " ".join(map(str, nll)))
 
     if sectors is None:
         sys.exit("no lens shading tables for " + res)
