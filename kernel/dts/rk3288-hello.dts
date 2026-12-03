@@ -260,12 +260,18 @@
 /* SN3731 LED ring driver at 0x74: no mainline driver bound yet. */
 
 &i2c2 {
-	/* RT3261-family codec; one microphone signal on IN2, differential. */
+	/*
+	 * RT3261-family codec; one microphone signal on IN2, differential.
+	 * With its system clock on MCLK every capture is digital zero, although i2s0_clkout runs at
+	 * 12.288 MHz: the codec gets no usable MCLK on this board. It runs from BCLK1 (64 fs from the
+	 * RK3288 I2S) through its PLL instead (patch 0005; tested 2026-12-03).
+	 */
 	codec: codec@1c {
 		compatible = "realtek,rt5640";
 		reg = <0x1c>;
 		clocks = <&cru SCLK_I2S0_OUT>;
 		clock-names = "mclk";
+		realtek,bclk1-pll-fs = <64>;
 		realtek,in2-differential;
 		#sound-dai-cells = <0>;
 	};

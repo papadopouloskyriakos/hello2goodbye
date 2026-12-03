@@ -1,0 +1,71 @@
+ASoC: rt5640: optional system clock from BCLK1 through PLL1 ("realtek,bclk1-pll-fs")
+
+On the Solaborate HELLO the codec (stock name RT3261, RT5640 register map) gets no usable MCLK:
+with the system clock on MCLK every capture is exact digital zero, although the codec's capture
+path is powered, MCLK detection is off, and the SoC's I2S0 receives frames (FIFO fills) with
+i2s0_clkout running at 12.288 MHz. Switching the codec to PLL1 fed by BCLK1 (64 fs from the
+RK3288 I2S) during a running capture brought the microphone signal (-41 to -47 dBFS at IN2 boost 4,
+in line with the stock system's -41.8 dBFS) (tested 2026-12-03, docs/logs/2026-12-03-microphone-clock.md).
+
+A board sets "realtek,bclk1-pll-fs" to BCLK1 as a multiple of the sample rate. hw_params on AIF1
+then runs PLL1 from BCLK1 to 512 fs and selects it as the system clock, overriding the MCLK
+setting that simple-audio-card makes just before.
+
+--- a/sound/soc/codecs/rt5640.c	2026-12-03 01:15:12.729493625 +0000
++++ b/sound/soc/codecs/rt5640.c	2026-12-03 01:15:12.767493590 +0000
+@@ -1693,6 +1693,11 @@
+ 	return ret;
+ }
+ 
++static int rt5640_set_dai_sysclk(struct snd_soc_dai *dai,
++		int clk_id, unsigned int freq, int dir);
++static int rt5640_set_dai_pll(struct snd_soc_dai *dai, int pll_id, int source,
++			unsigned int freq_in, unsigned int freq_out);
++
+ static int rt5640_hw_params(struct snd_pcm_substream *substream,
+ 	struct snd_pcm_hw_params *params, struct snd_soc_dai *dai)
+ {
+@@ -1701,6 +1706,23 @@
+ 	unsigned int val_len = 0, val_clk, mask_clk;
+ 	int dai_sel, pre_div, bclk_ms, frame_size;
+ 
++	/*
++	 * No usable MCLK on the board: derive the system clock (512 fs) from BCLK1 through
++	 * PLL1. This overrides an MCLK setting made by the machine driver before hw_params.
++	 */
++	if (rt5640->bclk1_pll_fs && dai->id == RT5640_AIF1) {
++		unsigned int rate = params_rate(params);
++		int ret;
++
++		ret = rt5640_set_dai_pll(dai, 0, RT5640_PLL1_S_BCLK1,
++					 rate * rt5640->bclk1_pll_fs, rate * 512);
++		if (!ret)
++			ret = rt5640_set_dai_sysclk(dai, RT5640_SCLK_S_PLL1, rate * 512,
++						    SND_SOC_CLOCK_IN);
++		if (ret)
++			return ret;
++	}
++
+ 	rt5640->lrck[dai->id] = params_rate(params);
+ 	pre_div = rl6231_get_clk_info(rt5640->sysclk, rt5640->lrck[dai->id]);
+ 	if (pre_div < 0) {
+@@ -2737,6 +2759,9 @@
+ 	if (dmic_en)
+ 		rt5640_dmic_enable(component, dmic1_data_pin, dmic2_data_pin);
+ 
++	if (device_property_read_u32(component->dev, "realtek,bclk1-pll-fs", &val) == 0)
++		rt5640->bclk1_pll_fs = val;
++
+ 	if (device_property_read_u32(component->dev,
+ 				     "realtek,jack-detect-source", &val) == 0) {
+ 		if (val <= RT5640_JD_SRC_HDA_HEADER)
+--- a/sound/soc/codecs/rt5640.h	2026-12-03 01:15:12.751493605 +0000
++++ b/sound/soc/codecs/rt5640.h	2026-12-03 01:15:12.764493593 +0000
+@@ -2150,6 +2150,7 @@
+ 	int pll_src;
+ 	int pll_in;
+ 	int pll_out;
++	unsigned int bclk1_pll_fs;	/* PLL1 from BCLK1 at this multiple of fs; 0 = off */
+ 
+ 	bool hp_mute;
+ 	bool asrc_en;
