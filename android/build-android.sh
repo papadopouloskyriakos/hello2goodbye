@@ -104,7 +104,10 @@ if ! has ffmpeg; then
         --volume "$W:/hello-build" --workdir /hello-build/android-firefly-rk3288 "$image" \
         python3 /hello-build/android-firefly-rk3288/device/firefly/rk3288/media/build-ffmpeg.py \
         --aosp /hello-build/aosp --work /hello-build/ffmpeg-release
-    bash "$P/build.sh" install
+    # into the AOSP tree as the port's install step copies it (changed files get a new time stamp,
+    # so the build sees them); not the install step itself, which refuses to run again once
+    # aosp-patches/ has changed a file the port also patches (packages/modules/Connectivity)
+    rsync -r --checksum "$P/device/firefly/rk3288/media/" "$media/"
     for l in libavcodec libavutil libswscale; do
         [ -s "$media/prebuilts/arm/$l.so" ] || { echo "FFmpeg did not produce $l.so"; exit 1; }
     done
