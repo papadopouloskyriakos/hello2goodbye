@@ -83,6 +83,7 @@ HELLO starts the stock system: it switches that port to host mode and puts 5 V o
 ## Licences
 
 hello2goodbye is Apache-2.0 (`licenses/`). The images contain Android (AOSP, mostly Apache-2.0),
-Linux and U-Boot (GPL-2.0: their exact sources are published next to this release), Mesa, FFmpeg
-and other open-source parts under their own licences, and Rockchip's memory set-up and USB loader
+Linux and U-Boot (GPL-2.0: their exact sources are published next to this release), FFmpeg
+(LGPL-2.1, built from the revision and patch named in `SOURCES.txt`), Mesa and other open-source
+parts under their own licences, and Rockchip's memory set-up and USB loader
 (`licenses/rockchip-rkbin-LICENSE`). `SOURCES.txt` names every source revision.

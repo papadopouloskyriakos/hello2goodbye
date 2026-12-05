@@ -151,6 +151,11 @@ cp "$repo/android/device/solaborate/hello/camera/make-camera-tuning.py" "$repo/a
 cp "$repo/android/device/solaborate/hello/permissions/default-permissions-hello2goodbye-gapps.xml" \
    "$A/frameworks/native/data/etc/android.hardware.location.xml" "$b/files/"
 cp "$repo/LICENSE" "$repo/NOTICE" "$b/licenses/"
+# FFmpeg is built outside AOSP (android/build-android.sh): name its source as the port pins it
+ffpy=$W/android-firefly-rk3288/device/firefly/rk3288/media/build-ffmpeg.py
+ffrev=$(sed -n "s/^REVISION = '\([0-9a-f]*\)'.*/\1/p" "$ffpy")
+ffurl=$(sed -n "s/^URL = '\([^']*\)'.*/\1/p" "$ffpy")
+[ -n "$ffrev" ] && [ -n "$ffurl" ] || { echo "no FFmpeg revision in $ffpy" >&2; exit 1; }
 curl -fsSL -o "$b/licenses/rockchip-rkbin-LICENSE" \
     "https://raw.githubusercontent.com/rockchip-linux/rkbin/$rkbin_commit/LICENSE"
 cat > "$b/SOURCES.txt" <<TXT
@@ -160,6 +165,8 @@ hello2goodbye $version, built $(date -u +%F) from:
   AOSP            android-17.0.0_r1 with the Firefly port's pinned manifest (manifests/aosp-pinned.xml)
   Linux           6.18.60 + patches (kernel/build-test-kernel.sh); source: $name-kernel-source.tar.xz
   U-Boot          v2024.01 + patches (bootloader/build-ram-uboot.sh); source: $name-u-boot-source.tar.xz
+  FFmpeg          $ffrev  $ffurl
+                  + the Firefly port's media/patches/0001-android-ueventd-v4l2-request.patch (LGPL-2.1)
   Rockchip DDR init and USB loader: rkbin $rkbin_commit (licences/rockchip-rkbin-LICENSE)
 Build fingerprint: $(unzip -p "$signed" SYSTEM/build.prop | sed -n 's/^ro.system.build.fingerprint=//p')
 TXT
