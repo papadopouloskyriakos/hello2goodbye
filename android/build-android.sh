@@ -97,9 +97,13 @@ fi
 
 if ! has ffmpeg; then
     stage "FFmpeg with V4L2 request support"
-    docker run --rm --init --user "$(id -u):$(id -g)" --env HOME="$W/.home" --volume "$W:$W" \
-        --workdir "$P" "$image" python3 "$P/device/firefly/rk3288/media/build-ffmpeg.py" \
-        --aosp "$A" --work "$W/ffmpeg-release"
+    # FFmpeg keeps its configure line and some source paths in the libraries: build under a fixed
+    # name (/hello-build) so that the images do not carry this machine's paths and user name
+    rm -rf "$W/ffmpeg-release/build" "$W/ffmpeg-release/install" "$W/ffmpeg-release/crt"
+    docker run --rm --init --user "$(id -u):$(id -g)" --env HOME=/hello-build/.home \
+        --volume "$W:/hello-build" --workdir /hello-build/android-firefly-rk3288 "$image" \
+        python3 /hello-build/android-firefly-rk3288/device/firefly/rk3288/media/build-ffmpeg.py \
+        --aosp /hello-build/aosp --work /hello-build/ffmpeg-release
     bash "$P/build.sh" install
     for l in libavcodec libavutil libswscale; do
         [ -s "$media/prebuilts/arm/$l.so" ] || { echo "FFmpeg did not produce $l.so"; exit 1; }

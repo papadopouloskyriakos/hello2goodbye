@@ -187,6 +187,8 @@ else
     "$linux/scripts/config" --file build/.config --set-str INITRAMFS_SOURCE "" --disable KERNEL_GZIP \
         --disable BOOTPARAM_HUNG_TASK_PANIC --disable BOOTPARAM_SOFTLOCKUP_PANIC
 fi
+# the version line (uname -v, /proc/version) names user@host of the build: keep the build machine's out
+export KBUILD_BUILD_USER=builder KBUILD_BUILD_HOST=builder
 make -C "$linux" ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- O="$work/build" olddefconfig >/dev/null
 make -C "$linux" -j"$jobs" ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- O="$work/build" \
     zImage rockchip/rk3288-hello.dtb rockchip/rk3288-hello-fbdebug.dtb >/dev/null
