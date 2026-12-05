@@ -10,7 +10,8 @@ results per component). Working after boot, with no manual steps:
 - HDMI video at 1920x1080 (kernel display driver, Mesa Panfrost for the GPU) on a PC monitor; on
   a 4K TV the kernel offers 1080p at most, so the TV scales it up (simulated with a TV's EDID,
   [logs/2026-12-03-hdmi-4k-tv.md](logs/2026-12-03-hdmi-4k-tv.md); HDMI mode registers checked,
-  [logs/2026-12-04-hdmi-mode.md](logs/2026-12-04-hdmi-mode.md); no real TV yet).
+  [logs/2026-12-04-hdmi-mode.md](logs/2026-12-04-hdmi-mode.md)); on the owner's 4K TV since
+  2026-12-05, with sound ([logs/2026-12-05-first-call-on-a-tv.md](logs/2026-12-05-first-call-on-a-tv.md)).
 - Camera: the IMX317 through the RK3288 ISP, presented to apps by AOSP's external camera service
   (patched for the ISP, [../android/aosp-patches/](../android/aosp-patches/)); exposure and white
   balance by our small daemon `hello-camerad`. 640x480, 1280x720 and 1920x1080; the Camera app
@@ -40,7 +41,8 @@ Wi-Fi joins WPA2 networks on 2.4 and 5 GHz and Bluetooth pairs
 
 Not done yet: everything that needs a person at the device, listed at the end of the Android 17
 results in [verification.md](verification.md#still-needing-a-person-android-17): above all a
-call in each meeting app, HDMI audio heard on a TV and the remote's buttons pressed by hand.
+call in Zoom, Teams and Jitsi Meet (Google Meet works on a TV), the echo tests and the remote's
+buttons pressed by hand.
 
 The board turns out to be a close relative of the Firefly-RK3288 reference design: the same
 ACT8846 and SYR827/SYR828 power chips and the same Ethernet wiring. The device tree

@@ -41,7 +41,7 @@ unit: the board uses the ACT8846.
 | Ethernet PHY interrupt | GPIO0_B1 | low |
 | Camera sensor power enable | GPIO0_C1 | high |
 | Camera interface (ISP) control | GPIO7_B5 | high |
-| Audio codec enable | GPIO0_B3 | high |
+| Audio codec enable | GPIO0_B3 | high (owned by the codec driver as `realtek,ldo1-en-gpios`: 400 ms wait before the chip ID read, needed after a start from cold power) |
 | Microphone module enable ("xfm-en") | GPIO5_B6 | high |
 | Microphone module reset ("xfm-reset") | GPIO5_B1 | high |
 | Speaker amplifier control | GPIO7_B7 | low |

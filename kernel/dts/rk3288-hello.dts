@@ -326,6 +326,13 @@
 		realtek,in2-differential;
 		/* no click at capture start (patch 0006; verified 2026-12-03) */
 		realtek,in2-capture-always-on;
+		/*
+		 * Codec enable, GPIO0_B3 (stock: codec-en-gpio, active high). Owned by the driver, which
+		 * switches it on and waits 400 ms before reading the chip ID. As a GPIO hog the pin
+		 * went high without that wait, and after a start from cold power the codec did not
+		 * answer at 0.9 s: no sound card at all (2026-12-05). Warm restarts kept it powered.
+		 */
+		realtek,ldo1-en-gpios = <&gpio0 RK_PB3 GPIO_ACTIVE_HIGH>;
 		#sound-dai-cells = <0>;
 	};
 };
@@ -360,11 +367,6 @@
 	pinctrl-0 = <&hdmi_cec_c0>;
 };
 
-/*
- * Microphone front-end module: enable on GPIO5_B6, reset on GPIO5_B1.
- * The stock system holds both high. Hog them until a driver owns them.
- */
-/* Audio codec enable (stock: codec-en-gpio, active high). */
 &gpio0 {
 	otg-vbus-off-hog {
 		gpio-hog;
@@ -372,15 +374,12 @@
 		output-low;
 		line-name = "otg-vbus-off";
 	};
-
-	codec-enable-hog {
-		gpio-hog;
-		gpios = <RK_PB3 GPIO_ACTIVE_HIGH>;
-		output-high;
-		line-name = "codec-enable";
-	};
 };
 
+/*
+ * Microphone front-end module: enable on GPIO5_B6, reset on GPIO5_B1.
+ * The stock system holds both high. Hog them until a driver owns them.
+ */
 &gpio5 {
 	mic-frontend-enable-hog {
 		gpio-hog;

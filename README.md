@@ -21,13 +21,16 @@ Not affiliated with Solaborate. Everything here was worked out on one unit owned
 Verified 2026-12-03, on one unit: **Android 17 runs on the HELLO from its own eMMC**, on a mainline
 Linux 6.18 kernel and a current U-Boot, with SELinux enforcing. Working: the camera (preview and
 720p video with sound at 30 frames per second, also in long recordings), the microphone, HDMI
-video at 1920x1080 on a PC monitor (on a TV only simulated so far: a 4K TV, the TV switched off
-and on; see [docs/verification.md](docs/verification.md)), Wi-Fi on 2.4 and 5 GHz, Ethernet, hardware H.264 decoding and encoding, the LED ring (lit
+video at 1920x1080 on a PC monitor and, since 2026-12-05, on the owner's 4K TV (the TV switched
+off and on is only simulated so far; see [docs/verification.md](docs/verification.md)), Wi-Fi on 2.4 and 5 GHz, Ethernet, hardware H.264 decoding and encoding, the LED ring (lit
 while the camera is on, pulsing while Android starts, blinking while a call rings), a home screen
 made for the remote, and the project's own boot logo. Bluetooth pairs with a PC. A new install
-comes up ready on the first boot. HDMI audio plays but has not been heard yet; the IR receiver
+comes up ready on the first boot. The IR receiver
 decodes the HELLO remote's codes, but no real button press has been tried yet. Google Meet,
-Microsoft Teams, Zoom and Jitsi Meet install and start; no call has been made yet. Results per
+Microsoft Teams, Zoom and Jitsi Meet install and start. A Google Meet call on the TV had sound both
+ways ([2026-12-05-first-call-on-a-tv.md](docs/logs/2026-12-05-first-call-on-a-tv.md); the first try found
+and fixed silence after a start from cold power); the
+other apps have not made a call yet. Results per
 component: [docs/verification.md](docs/verification.md). There is no release to download yet;
 [docs/flashing.md](docs/flashing.md) explains how to build and install it yourself, and
 [docs/android-port.md](docs/android-port.md) what is still missing and what was decided against.
