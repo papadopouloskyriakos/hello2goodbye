@@ -150,7 +150,11 @@ Decided with the owner on 2026-12-03:
   USB from a PC (mask ROM, then the eMMC export), so a card would only add recovery without a PC.
 - **A `user` build.** The build stays `userdebug`, like the Firefly port: the update and
   diagnostic steps in these documents use adb with root. adb only accepts the PC whose key is
-  built into the image.
+  built into the image. It listens on USB and on the network (TCP port 5555, set for every
+  debuggable build in `bootwatch/hello-bootwatch.rc`), so that PC can also work over Wi-Fi with
+  `adb connect <address>:5555` (verified 2026-12-05). Another computer on the network gets
+  nothing without the key; if the image has no key built in, Android asks on the screen
+  instead, and an unknown computer must never be allowed there.
 - **Later Android 17 releases.** The build stays on the release it was made from. Google's
   WebView, the Play Store's apps and Google Play services update themselves where installed.
 

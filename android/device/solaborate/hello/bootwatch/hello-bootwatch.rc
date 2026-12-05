@@ -10,8 +10,9 @@ service vendor.hello-bootwatch /vendor/bin/hello-bootwatch 900 420
 on init
     start vendor.hello-bootwatch
 
-# Debug builds only, for bring-up: a flight recorder on /data (hello-diag.sh), and adb over the
-# network as well as USB. adbd still requires the computer's key (ro.adb.secure=1).
+# Debuggable builds (ro.debuggable=1, so every userdebug image, including the normal one): a
+# flight recorder on /data (hello-diag.sh), and adb over the network (TCP 5555) as well as USB.
+# adbd still requires the computer's key (ro.adb.secure=1).
 service vendor.hello-diag /vendor/bin/hello-diag.sh
     user root
     group root log
