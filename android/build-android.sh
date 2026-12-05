@@ -52,6 +52,10 @@ in_builder() {
 mkdir -p "$W/.home"
 [ -d "$A/build" ] || { echo "No AOSP tree at $A"; exit 1; }
 [ -d "$P/.git" ] || { echo "No Firefly port checkout at $P"; exit 1; }
+# the port commit this project is built and tested with (as in kernel/build-test-kernel.sh)
+firefly_commit=6c334b856efd4d76a4ae0588974f6e6225a3216e
+[ "$(git -C "$P" rev-parse HEAD)" = "$firefly_commit" ] ||
+    { echo "The Firefly port at $P is not at $firefly_commit: git -C $P checkout $firefly_commit"; exit 1; }
 
 if ! has fixes; then
     stage "fixes to the Firefly port"
