@@ -20,12 +20,14 @@ import android.graphics.Typeface;
 import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -157,6 +159,18 @@ public class HomeActivity extends Activity {
     private TextView browserButton;
     private TextView themeButton;
     private ConnectivityManager connectivity;
+    /** The background, behind the home screen and behind All apps: a sky that follows the sun. */
+    private final Daylight daylight = new Daylight();
+    private final GradientDrawable sky =
+            new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] {0, 0});
+    private final GradientDrawable skyBehindApps =
+            new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] {0, 0});
+    /**
+     * Test hook on userdebug and eng builds: a Home intent with the float extra
+     * debug_sun_elevation (degrees) shows the sky for that elevation until the next Home.
+     */
+    private static final String EXTRA_DEBUG_ELEVATION = "debug_sun_elevation";
+    private double debugElevation = Double.NaN;
 
     private final OnBackInvokedCallback closeAllApps = () -> showAllApps(false);
 
@@ -220,6 +234,11 @@ public class HomeActivity extends Activity {
         browserButton = findViewById(R.id.action_browser);
         themeButton = findViewById(R.id.action_theme);
         connectivity = getSystemService(ConnectivityManager.class);
+
+        getWindow().setBackgroundDrawable(sky);
+        skyBehindApps.setAlpha(0xf7); // as the scrim it replaces: the home screen barely shows
+        allApps.setBackground(skyBehindApps);
+        readDebugElevation(getIntent());
 
         ((TextView) findViewById(R.id.wordmark)).setText(wordmark());
         applyInsets();
@@ -316,6 +335,8 @@ public class HomeActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         // HOME pressed while already home: close all apps, back to the start
+        readDebugElevation(intent);
+        updateSky();
         showAllApps(false);
         link.setText("");
         focusFirst();
@@ -883,6 +904,22 @@ public class HomeActivity extends Activity {
         clock.setText(DateFormat.getTimeFormat(this).format(now));
         date.setText(DateFormat.format(
                 DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEEdMMMM"), now));
+        updateSky();
+    }
+
+    /** Called with the clock, once a minute: the sun moves at most a quarter of a degree. */
+    private void updateSky() {
+        int[] colours = Double.isNaN(debugElevation)
+                ? daylight.colours(this, System.currentTimeMillis(), isDark())
+                : Daylight.colours(debugElevation, isDark());
+        sky.setColors(colours);
+        skyBehindApps.setColors(colours);
+    }
+
+    private void readDebugElevation(Intent intent) {
+        debugElevation = !"user".equals(Build.TYPE) && intent != null
+                && intent.hasExtra(EXTRA_DEBUG_ELEVATION)
+                ? intent.getFloatExtra(EXTRA_DEBUG_ELEVATION, 0) : Double.NaN;
     }
 
     private final class AppAdapter extends BaseAdapter {

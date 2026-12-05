@@ -32,7 +32,8 @@ results per component). Working after boot, with no manual steps:
 - A home screen for a meeting room, made for the TV and the remote: the room's clock, a row of
   the installed video call apps with their names; today's meetings from the calendar that have a
   meeting link, each with Join; a field that joins a meeting from a link, a Google Meet code or a
-  Zoom meeting ID; a light and a dark skin. No navigation bar, taskbar or recent apps screen:
+  Zoom meeting ID; a light and a dark skin, on a background that follows the sun where the HELLO
+  is (from its time zone). No navigation bar, taskbar or recent apps screen:
   the remote's Home and Back keys navigate
   ([logs/2026-12-03-home-screen.md](logs/2026-12-03-home-screen.md),
   [logs/2026-12-05-home-screen-redesign.md](logs/2026-12-05-home-screen-redesign.md)).

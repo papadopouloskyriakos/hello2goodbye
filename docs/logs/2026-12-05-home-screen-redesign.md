@@ -175,3 +175,36 @@ read-only mounted partitions read-only on the block device too, and `dd` then fa
 and left the boot animation on the TV until the HELLO was switched off and on (nothing had been
 written). The checks now run before the screen goes, and a refused write restarts the framework.
 
+
+## Evening: a background that follows the sun
+
+The owner found the dark skin's flat background black and boring, and chose, from three ideas, a
+background that follows the time of day (`home/src/org/hello2goodbye/home/Daylight.java`).
+
+- Two colours, at the top and the bottom of the screen, set by the sun's elevation where the HELLO
+  is: deep indigo at night, violet and rose in twilight, a warm horizon at sunrise and sunset,
+  blue by day. On the light skin the same in pale tints. Updated with the clock, once a minute;
+  the sun moves at most a quarter of a degree in that time, so the change cannot be seen, and
+  nothing stands still on the TV all day.
+- The place comes from the time zone: the coordinates of its principal city from the IANA time
+  zone database's `zone.tab` (`home/res/raw/zones.txt`, written by `home/make-zones.py` from
+  AOSP's copy of the database). No location permission and no network. A time zone without a
+  place (GMT on a new install) gets a twelve-hour day at the equator.
+- The sun's elevation uses the low-precision formulas of the Astronomical Almanac. Checked against
+  Amsterdam on 2026-12-05: the sun crosses the horizon (with refraction, -0.833 degrees) at 08:34
+  and 16:29 by the formula; published times are about 08:36 and 16:30.
+- Readability was checked before building, for every elevation from -90 to 90 degrees and every
+  point between the top and bottom colour (WCAG 2 contrast): dark skin, text 11:1 or more,
+  secondary text 5.3:1 (its grey is a little lighter than before for this), the accent 5.2:1;
+  light skin, text 13.8:1, secondary text 5.1:1, the accent 3.9:1 (3.95:1 on the old flat
+  background). The link field is now a see-through darkening of the sky on the dark skin, so that
+  it takes the sky's colour; its placeholder text reads at 5.4:1 or more.
+- On userdebug builds a Home intent with the float extra `debug_sun_elevation` shows the sky for
+  that elevation until the next Home, for screenshots:
+  `am start -a android.intent.action.MAIN -c android.intent.category.HOME --ef debug_sun_elevation 0`.
+
+Installed 2026-12-05 as a product partition update over Wi-Fi with a read-back compare; the
+start was clean (no crash, home app in front with its permissions). Screenshots of the dark skin
+at the real time (night) and at -8, 0, 4 and 30 degrees showed the colours as designed and all
+text readable (evidence level: screenshots from the device; not seen on the TV by a person). The
+light skin was checked only by the contrast calculation.

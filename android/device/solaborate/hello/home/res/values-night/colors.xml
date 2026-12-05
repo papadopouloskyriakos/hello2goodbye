@@ -1,11 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-<!-- Dark skin. Slate, not black, so that a TV with a crushed black level still shows the edges. -->
+<!-- Dark skin. The background is a sky that follows the sun (Daylight.java); "background" is the
+     plain colour shown only before it is drawn. Slate, not black, so that a TV with a crushed black
+     level still shows the edges. Secondary text ("mist") is a little lighter than the wordmark's
+     "goodbye" so that it reads at 5.3:1 or more on every colour of the sky. The link field is a
+     see-through darkening of the sky ("lift"), so that it takes the sky's colour. -->
 <resources>
     <color name="background">#FF182029</color>
-    <color name="lift">#FF222C37</color>
+    <color name="lift">#33000000</color>
     <color name="text">#FFF5F5F5</color>
-    <color name="mist">#FF9AA0A6</color>
+    <color name="mist">#FFA6ACB2</color>
     <color name="ember">#FFFF8A3D</color>
     <color name="ember_ink">#FF1A1209</color>
     <color name="rule">#389AA0A6</color>

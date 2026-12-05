@@ -2,7 +2,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- Light skin; the dark one is in values-night/ and Android picks one from the system theme.
      The colours come from the wordmark of the boot animation: "hello" (text), "goodbye" (mist) and
-     the "2" (ember), which marks focus and the actions that join a call. -->
+     the "2" (ember), which marks focus and the actions that join a call. The background is a sky
+     that follows the sun (Daylight.java), in pale tints on this skin; "background" is the plain
+     colour shown only before it is drawn. -->
 <resources>
     <color name="background">#FFECEEF0</color>
     <color name="lift">#FFFFFFFF</color>
