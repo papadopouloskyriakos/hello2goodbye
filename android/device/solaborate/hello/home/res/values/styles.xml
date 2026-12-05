@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Type scale (sp): 18 / 20 / 22 / 24 / 32 / 43 / 57 / 101, one family (Atkinson Hyperlegible Next).
+     Sizes are for a TV seen from a sofa: 1 sp is 1.5 pixels on the HELLO's 1080p output. -->
+<resources>
+    <style name="T">
+        <item name="android:fontFamily">@font/ahn</item>
+        <item name="android:textFontWeight">400</item>
+        <item name="android:textColor">@color/text</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <!-- the name of what OK opens: as large as fits the column -->
+    <style name="T.Title">
+        <item name="android:textFontWeight">700</item>
+        <item name="android:letterSpacing">-0.025</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:autoSizeMinTextSize">43sp</item>
+        <item name="android:autoSizeMaxTextSize">101sp</item>
+        <item name="android:autoSizeStepGranularity">1sp</item>
+    </style>
+
+    <style name="T.Clock">
+        <item name="android:textFontWeight">300</item>
+        <item name="android:textSize">57sp</item>
+        <item name="android:letterSpacing">-0.015</item>
+        <item name="android:fontFeatureSettings">"tnum"</item>
+    </style>
+
+    <style name="T.Heading">
+        <item name="android:textFontWeight">600</item>
+        <item name="android:textSize">32sp</item>
+    </style>
+
+    <style name="T.Body">
+        <item name="android:textSize">24sp</item>
+    </style>
+
+    <style name="T.Quiet">
+        <item name="android:textSize">20sp</item>
+        <item name="android:textColor">@color/mist</item>
+    </style>
+
+    <style name="T.Small">
+        <item name="android:textSize">18sp</item>
+        <item name="android:textColor">@color/mist</item>
+    </style>
+
+    <!-- text buttons: accent fill under the remote's focus -->
+    <style name="T.Action">
+        <item name="android:textFontWeight">600</item>
+        <item name="android:textSize">22sp</item>
+        <item name="android:textColor">@color/action_text</item>
+        <item name="android:background">@drawable/pill_focus</item>
+        <item name="android:paddingStart">20dp</item>
+        <item name="android:paddingEnd">20dp</item>
+        <item name="android:paddingTop">10dp</item>
+        <item name="android:paddingBottom">10dp</item>
+        <item name="android:focusable">true</item>
+        <item name="android:clickable">true</item>
+        <item name="android:gravity">center</item>
+        <item name="android:singleLine">true</item>
+    </style>
+
+    <!-- the Join buttons: in the accent colour also without focus, because they join a call -->
+    <style name="T.Action.Join">
+        <item name="android:textColor">@color/join_text</item>
+        <item name="android:paddingStart">18dp</item>
+        <item name="android:paddingEnd">18dp</item>
+        <item name="android:paddingTop">8dp</item>
+        <item name="android:paddingBottom">8dp</item>
+    </style>
+</resources>

@@ -106,6 +106,10 @@ Calendar, Clock, Files and the rest. The home screen now puts the video call app
   the wordmark stays (`home/make-background.py`), drawn at 55 % opacity in the dark skin and 22 %
   in the light skin; cards and buttons are semi-transparent surfaces over it.
 
+(Replaced on 2026-12-05 by the title-card design without the banner, see
+[2026-12-05-home-screen-redesign.md](2026-12-05-home-screen-redesign.md); `make-background.py`
+is gone from the repository.)
+
 The light/dark switch changes the system theme (`UiModeManager.setNightMode`), so the call apps,
 Settings and the taskbar follow, not only the home screen. That call needs the privileged
 permission `MODIFY_DAY_NIGHT_MODE`; without it the system logs "Night mode locked" and changes

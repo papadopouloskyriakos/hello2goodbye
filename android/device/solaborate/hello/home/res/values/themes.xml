@@ -11,5 +11,9 @@
         <!-- dark status and navigation bar icons on the light skin -->
         <item name="android:windowLightStatusBar">@bool/light_skin</item>
         <item name="android:windowLightNavigationBar">@bool/light_skin</item>
+        <!-- text cursor and selection in the link field -->
+        <item name="android:colorAccent">@color/ember</item>
+        <item name="android:colorControlActivated">@color/ember</item>
+        <item name="android:textColorHighlight">@color/rule</item>
     </style>
 </resources>

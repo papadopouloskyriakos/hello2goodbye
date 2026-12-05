@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Atkinson Hyperlegible Next (Braille Institute; SIL Open Font License 1.1, see ../../fonts/OFL.txt):
+     drawn for legibility, which matters on a TV read from across a room. -->
+<font-family xmlns:android="http://schemas.android.com/apk/res/android">
+    <font android:font="@font/ahn_light" android:fontStyle="normal" android:fontWeight="300" />
+    <font android:font="@font/ahn_regular" android:fontStyle="normal" android:fontWeight="400" />
+    <font android:font="@font/ahn_semibold" android:fontStyle="normal" android:fontWeight="600" />
+    <font android:font="@font/ahn_bold" android:fontStyle="normal" android:fontWeight="700" />
+</font-family>

@@ -1,27 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- One app in the all-apps grid; the selection ring is the grid's selector (tile_selector). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="160dp"
-    android:background="@drawable/tile_background"
+    android:layout_height="168dp"
     android:gravity="center"
     android:orientation="vertical"
     android:padding="12dp">
 
     <ImageView
         android:id="@+id/icon"
-        android:layout_width="88dp"
-        android:layout_height="88dp"
+        android:layout_width="80dp"
+        android:layout_height="80dp"
         android:importantForAccessibility="no"
         android:scaleType="fitCenter" />
 
     <TextView
         android:id="@+id/label"
+        style="@style/T"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="14dp"
         android:ellipsize="end"
         android:gravity="center"
         android:singleLine="true"
-        android:textColor="@color/text"
-        android:textSize="18sp" />
+        android:textSize="20sp" />
 </LinearLayout>

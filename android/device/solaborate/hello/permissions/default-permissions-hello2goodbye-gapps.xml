@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- With Google apps (gapps.mk): Google's calendar sync adapter writes the account's events into
+     the calendar provider, and needs the calendar permissions for it. MindTheGapps' own
+     default-permissions files grant them to no package, so the account's calendar never synced
+     (2026-12-05: "Permission Denial: opening provider CalendarProvider2" on every sync). -->
+<exceptions>
+    <exception package="com.google.android.syncadapters.calendar">
+        <permission name="android.permission.READ_CALENDAR" fixed="false" />
+        <permission name="android.permission.WRITE_CALENDAR" fixed="false" />
+    </exception>
+</exceptions>

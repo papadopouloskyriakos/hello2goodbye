@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- view tag: what the title card shows while the view has the focus or the pointer -->
+    <item name="card" type="id" />
+</resources>

@@ -56,12 +56,13 @@ PRODUCT_PACKAGES += \
 PRODUCT_PACKAGES += hello-bootwatch
 PRODUCT_PACKAGES_DEBUG += hello-diag.sh
 
-# Home screen for a meeting room (home/): the video call apps as large cards, light and dark skin,
-# usable with the IR remote's D-pad or a pointer. Launcher3 stays installed: it provides the recent
-# apps screen and the taskbar.
+# Home screen for a meeting room (home/): the video call apps, today's video meetings from the
+# calendar and a field for meeting links, light and dark skin, usable with the IR remote's D-pad
+# or a pointer. Launcher3 stays installed: it provides the recent apps screen and the taskbar.
 PRODUCT_PACKAGES += Hello2goodbyeHome
 PRODUCT_COPY_FILES += \
-    $(HELLO_DEVICE_PATH)/permissions/privapp-permissions-hello2goodbye-home.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/privapp-permissions-hello2goodbye-home.xml
+    $(HELLO_DEVICE_PATH)/permissions/privapp-permissions-hello2goodbye-home.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/privapp-permissions-hello2goodbye-home.xml \
+    $(HELLO_DEVICE_PATH)/permissions/default-permissions-hello2goodbye-home.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/default-permissions/default-permissions-hello2goodbye-home.xml
 
 # Fresh-install settings for a TV-top device (overlay-settings/): the screen stays on for 30
 # minutes without input instead of one.

@@ -1,124 +1,237 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-<!-- The project banner as background (wordmark at the top left), the clock at the top right, the
-     video call apps as large cards in the middle and a row of smaller buttons at the bottom.
-     "All apps" lies over everything. Padding for the system bars is added in code. -->
+<!-- The focused icon grows and its ring reaches past the row and the content padding, so nothing
+     on the way to the window clips its children. -->
+<!-- Title card: the name of whatever the remote is on, set large, above a row of bare app icons.
+     Right: today's video meetings and a field for a meeting link or code. Top: wordmark and clock.
+     Bottom: network state and quiet buttons. "All apps" lies over everything. Padding for the
+     system bars is added in code. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:clipChildren="false">
 
-    <ImageView
-        android:id="@+id/background"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:importantForAccessibility="no"
-        android:scaleType="centerCrop"
-        android:src="@drawable/home_background" />
-
-    <LinearLayout
+    <RelativeLayout
         android:id="@+id/content"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="vertical">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <View
-                android:layout_width="0dp"
-                android:layout_height="1dp"
-                android:layout_weight="1" />
-
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:gravity="end"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/clock"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="sans-serif-light"
-                    android:includeFontPadding="false"
-                    android:textColor="@color/text"
-                    android:textSize="60sp" />
-
-                <TextView
-                    android:id="@+id/date"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:textColor="@color/text_dim"
-                    android:textSize="22sp" />
-
-                <TextView
-                    android:id="@+id/network"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="@string/no_network"
-                    android:textColor="@color/warning"
-                    android:textSize="20sp"
-                    android:textStyle="bold"
-                    android:visibility="gone" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1" />
-
-        <LinearLayout
-            android:id="@+id/meetings"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_horizontal"
-            android:orientation="vertical" />
+        android:clipChildren="false"
+        android:clipToPadding="false">
 
         <TextView
-            android:id="@+id/no_meeting_apps"
+            android:id="@+id/wordmark"
+            style="@style/T"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_alignParentStart="true"
+            android:layout_alignParentTop="true"
+            android:layout_marginTop="10dp"
+            android:fontFamily="sans-serif"
+            android:letterSpacing="-0.007"
+            android:textFontWeight="500"
+            android:textSize="30sp" />
+
+        <!-- date and time on one baseline, so that today's meetings have the height below -->
+        <LinearLayout
+            android:id="@+id/when"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_alignParentEnd="true"
+            android:layout_alignParentTop="true"
+            android:baselineAligned="true"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/date"
+                style="@style/T"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="24dp"
+                android:textColor="@color/mist"
+                android:textSize="24sp" />
+
+            <TextView
+                android:id="@+id/clock"
+                style="@style/T.Clock"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+
+        <!-- left column: the icon row is the anchor; title and hint sit on it -->
+        <LinearLayout
+            android:id="@+id/icons"
+            android:layout_width="wrap_content"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:layout_height="120dp"
+            android:layout_alignParentBottom="true"
+            android:layout_alignParentStart="true"
+            android:layout_marginStart="-12dp"
+            android:layout_marginBottom="102dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal" />
+
+        <TextView
+            android:id="@+id/hint"
+            style="@style/T.Quiet"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center"
-            android:text="@string/no_meeting_apps"
-            android:textColor="@color/text"
-            android:textSize="24sp"
-            android:visibility="gone" />
+            android:layout_above="@id/icons"
+            android:layout_alignParentStart="true"
+            android:layout_marginEnd="476dp"
+            android:layout_marginBottom="28dp"
+            android:ellipsize="end"
+            android:singleLine="true" />
 
-        <View
+        <TextView
+            android:id="@+id/title"
+            style="@style/T.Title"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1" />
+            android:layout_height="112dp"
+            android:layout_above="@id/hint"
+            android:layout_alignParentStart="true"
+            android:layout_marginEnd="476dp"
+            android:layout_marginBottom="10dp"
+            android:gravity="bottom|start" />
+
+        <!-- right column, from the bottom: link field (centred on the icons), its label, today -->
+        <LinearLayout
+            android:id="@+id/join_row"
+            android:layout_width="440dp"
+            android:layout_height="56dp"
+            android:layout_alignBottom="@id/icons"
+            android:layout_alignParentEnd="true"
+            android:layout_marginBottom="32dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/link"
+                style="@style/T"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
+                android:background="@drawable/field_background"
+                android:hint="@string/join_field_hint"
+                android:imeOptions="actionGo|flagNoExtractUi"
+                android:importantForAutofill="no"
+                android:inputType="textUri"
+                android:paddingStart="18dp"
+                android:paddingEnd="18dp"
+                android:singleLine="true"
+                android:textColorHint="@color/mist"
+                android:textSize="22sp" />
+
+            <TextView
+                android:id="@+id/link_join"
+                style="@style/T.Action.Join"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:text="@string/join" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/join_label"
+            style="@style/T.Small"
+            android:layout_width="440dp"
+            android:layout_height="wrap_content"
+            android:layout_above="@id/join_row"
+            android:layout_alignParentEnd="true"
+            android:layout_marginBottom="10dp"
+            android:text="@string/join_field_label" />
+
+        <LinearLayout
+            android:id="@+id/today"
+            android:layout_width="440dp"
+            android:layout_height="wrap_content"
+            android:layout_above="@id/join_label"
+            android:layout_alignParentEnd="true"
+            android:layout_marginBottom="30dp"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                style="@style/T.Heading"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="14dp"
+                android:text="@string/today" />
+
+            <LinearLayout
+                android:id="@+id/agenda"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <TextView
+                android:id="@+id/agenda_note"
+                style="@style/T.Small"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/status"
+            style="@style/T.Small"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_alignBaseline="@id/actions"
+            android:layout_alignParentStart="true" />
 
         <LinearLayout
             android:id="@+id/actions"
-            android:layout_width="match_parent"
+            android:layout_width="wrap_content"
+            android:clipChildren="false"
+            android:baselineAlignedChildIndex="0"
             android:layout_height="wrap_content"
-            android:gravity="center"
+            android:layout_alignParentBottom="true"
+            android:layout_alignParentEnd="true"
+            android:layout_marginEnd="-20dp"
+            android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <include
+            <TextView
                 android:id="@+id/action_browser"
-                layout="@layout/action_button" />
+                style="@style/T.Action"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/browser" />
 
-            <include
+            <TextView
                 android:id="@+id/action_apps"
-                layout="@layout/action_button" />
+                style="@style/T.Action"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="@string/all_apps" />
 
-            <include
+            <TextView
                 android:id="@+id/action_settings"
-                layout="@layout/action_button" />
+                style="@style/T.Action"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="@string/settings" />
 
-            <include
+            <ImageView
                 android:id="@+id/action_theme"
-                layout="@layout/action_button" />
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/pill_focus"
+                android:clickable="true"
+                android:focusable="true"
+                android:paddingStart="16dp"
+                android:paddingTop="11dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="11dp"
+                android:tint="@color/action_text" />
         </LinearLayout>
-    </LinearLayout>
+    </RelativeLayout>
 
     <LinearLayout
         android:id="@+id/all_apps"
@@ -128,21 +241,37 @@
         android:orientation="vertical"
         android:visibility="gone">
 
-        <TextView
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/all_apps"
-            android:textColor="@color/text"
-            android:textSize="32sp" />
+            android:gravity="bottom"
+            android:orientation="horizontal">
+
+            <TextView
+                style="@style/T"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:letterSpacing="-0.015"
+                android:text="@string/all_apps"
+                android:textFontWeight="700"
+                android:textSize="43sp" />
+
+            <TextView
+                style="@style/T.Small"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/all_apps_back" />
+        </LinearLayout>
 
         <GridView
             android:id="@+id/apps"
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="24dp"
             android:layout_weight="1"
             android:clipToPadding="false"
-            android:columnWidth="176dp"
+            android:columnWidth="168dp"
             android:drawSelectorOnTop="true"
             android:horizontalSpacing="16dp"
             android:listSelector="@drawable/tile_selector"
@@ -151,6 +280,6 @@
             android:paddingBottom="16dp"
             android:scrollbars="none"
             android:stretchMode="columnWidth"
-            android:verticalSpacing="16dp" />
+            android:verticalSpacing="12dp" />
     </LinearLayout>
 </FrameLayout>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The link field: a raised plane, outlined with the accent while it has the focus. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/lift" />
+            <stroke android:width="3dp" android:color="@color/ember" />
+            <corners android:radius="14dp" />
+        </shape>
+    </item>
+    <item android:state_hovered="true">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/lift" />
+            <stroke android:width="2dp" android:color="@color/ember" />
+            <corners android:radius="14dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/lift" />
+            <stroke android:width="2dp" android:color="@color/rule" />
+            <corners android:radius="14dp" />
+        </shape>
+    </item>
+</selector>

@@ -10,6 +10,9 @@
     <uses-permission android:name="android.permission.MODIFY_DAY_NIGHT_MODE" />
     <!-- the LED ring blinks while a call rings (CallLight; privileged, allowed in the same file) -->
     <uses-permission android:name="android.permission.CONTROL_DEVICE_LIGHTS" />
+    <!-- today's video meetings (granted on a fresh system by
+         default-permissions-hello2goodbye-home.xml) -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
 
     <queries>
         <!-- lists the apps that have a launcher entry -->
@@ -22,6 +25,11 @@
             <action android:name="android.intent.action.VIEW" />
             <category android:name="android.intent.category.BROWSABLE" />
             <data android:scheme="https" />
+        </intent>
+        <!-- Nextcloud Talk opens only its own link form -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="nextcloudtalk" />
         </intent>
     </queries>
 
@@ -40,6 +48,7 @@
             android:resumeWhilePausing="true"
             android:screenOrientation="landscape"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize"
+            android:windowSoftInputMode="stateAlwaysHidden|adjustPan"
             android:theme="@style/HomeTheme">
             <!-- priority above Launcher3's (0): the role controller makes the HOME activity with
                  the highest priority the default home app on a fresh system -->

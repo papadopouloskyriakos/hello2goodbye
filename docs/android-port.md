@@ -24,9 +24,12 @@ results per component). Working after boot, with no manual steps:
 - Google Meet, Microsoft Teams, Zoom and Jitsi Meet install as 32-bit apps and start. Meet needs
   Google Play services, and Meet, Teams and Jitsi Meet came from the Play Store: Google's apps,
   which the owner adds to the build. Webex is 64-bit only.
-- A home screen for a meeting room, made for the TV and the remote: the installed video call apps
-  as large cards in alphabetical order, a light and a dark skin over the project banner, moved
-  through with the D-pad ([logs/2026-12-03-home-screen.md](logs/2026-12-03-home-screen.md)).
+- A home screen for a meeting room, made for the TV and the remote: whatever the remote is on is
+  named in large type above a row of the installed video call apps; today's meetings from the
+  calendar that have a meeting link, each with Join; a field that joins a meeting from a link, a
+  Google Meet code or a Zoom meeting ID; a light and a dark skin
+  ([logs/2026-12-03-home-screen.md](logs/2026-12-03-home-screen.md),
+  [logs/2026-12-05-home-screen-redesign.md](logs/2026-12-05-home-screen-redesign.md)).
 - SELinux enforcing from boot. Android 17's policy expects the kernel to label shared memory
   (`memfd`) itself, which arrived in Linux 6.19; kernel patch 0008 brings that change to 6.18
   ([logs/2026-12-03-selinux.md](logs/2026-12-03-selinux.md)).

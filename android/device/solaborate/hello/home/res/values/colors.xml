@@ -1,16 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-<!-- Light skin. The dark skin is in values-night/; Android picks one from the system theme. -->
+<!-- Light skin; the dark one is in values-night/ and Android picks one from the system theme.
+     The colours come from the wordmark of the boot animation: "hello" (text), "goodbye" (mist) and
+     the "2" (ember), which marks focus and the actions that join a call. -->
 <resources>
-    <color name="background">#FFF2F5F6</color>
-    <color name="surface">#E6FFFFFF</color>
-    <color name="surface_stroke">#1F0B2A33</color>
-    <color name="text">#FF0F1B22</color>
-    <color name="text_dim">#FF4A5A63</color>
-    <color name="focus">#FF0C9C84</color>
-    <color name="focus_fill">#1A0C9C84</color>
-    <color name="warning">#FFB85400</color>
-    <color name="scrim">#F5F2F5F6</color>
-    <!-- how much of the banner shows through the background colour -->
-    <item name="background_alpha" format="float" type="dimen">0.22</item>
+    <color name="background">#FFECEEF0</color>
+    <color name="lift">#FFFFFFFF</color>
+    <color name="text">#FF182029</color>
+    <color name="mist">#FF5B636C</color>
+    <color name="ember">#FFC2540E</color>
+    <color name="ember_ink">#FFFFFFFF</color>
+    <color name="rule">#24182029</color>
+    <color name="alarm">#FFB3261E</color>
+    <color name="scrim">#F7ECEEF0</color>
+    <color name="wm_hello">#FF182029</color>
+    <color name="wm_two">#FFE2671C</color>
+    <color name="wm_goodbye">#FF6B737B</color>
 </resources>
