@@ -66,8 +66,9 @@ because MindTheGapps' default-permission files grant them to no package (every s
 app's `READ_CALENDAR` in `default-permissions-hello2goodbye-home.xml`. Both apply on a fresh
 system; on an installed one, `pm grant` them once.
 
-Not yet known: whether a Google Meet link added to an event in Google Calendar reaches the
-provider at all (as text in the description, or not). No event with a link has been synced yet.
+A real event with Google Meet, created by the owner in Google Calendar, arrived on the HELLO
+with the Meet link in the event's description (not in the location) and also in an extended
+property named `hangoutLink`. The home screen finds it in the description.
 
 ## Result on the HELLO
 
@@ -98,8 +99,14 @@ injected keys and text (evidence level: injected, not yet seen by a person on a 
 On this installed system `READ_CALENDAR` was granted with `pm grant`, because default grants are
 applied on a fresh system only. The fresh-install path of the two new grant files is not tested.
 
+Later the same day, with that real event (evidence level: a person, on the bench monitor, not a
+TV): the home screen listed the meeting, and the owner opened it from the home screen. The
+system log shows the home app starting the Meet link in Google Meet, which opened its pre-join
+screen. The owner went back to the home screen without joining.
+
 ## Open
 
-- A real event with a Google Meet link, from Google Calendar: does the link reach the device?
-- Joining a real meeting from the Today list and from the field.
+- Joining a real meeting (the pre-join screen opened; the call itself is not tested), and from
+  the field.
+- Zoom and Teams links in real events: where they arrive (only Meet has been seen).
 - The screen seen from a sofa on a TV, in both skins.
