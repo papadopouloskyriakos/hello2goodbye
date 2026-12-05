@@ -25,6 +25,16 @@ PRODUCT_PACKAGES += \
 $(call inherit-product, $(SRC_TARGET_DIR)/product/media_vendor.mk)
 $(call inherit-product, device/solaborate/hello/device.mk)
 
+# Public release (android/release/build-release.sh sets HELLO_RELEASE=true): nothing in the images
+# that may not be redistributed (no Google apps, no files from a stock backup, no adb key), and no
+# root debugging: a userdebug build with ro.debuggable=0, so adbd is off until it is switched on in
+# Developer options, and the network adb and flight recorder of debuggable builds
+# (bootwatch/hello-bootwatch.rc) stay off. The release installer adds the unit's own files.
+ifeq ($(HELLO_RELEASE),true)
+HELLO_GAPPS := false
+PRODUCT_NOT_DEBUGGABLE_IN_USERDEBUG := true
+endif
+
 # Optional Google apps: only when MindTheGapps is present at vendor/gapps (see gapps.mk).
 # HELLO_GAPPS=false builds without them even then.
 ifneq ($(wildcard vendor/gapps/arm/Android.bp),)

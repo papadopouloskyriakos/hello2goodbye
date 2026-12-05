@@ -183,5 +183,8 @@ PRODUCT_SYSTEM_PROPERTIES += \
     persist.device_config.activity_manager.max_phantom_processes=16
 
 # Device-specific files taken from the owner's own stock backup (Wi-Fi firmware and calibration);
-# see android/extract-files.sh. Not distributed.
+# see android/extract-files.sh. Not distributed: a release build leaves them out, and its
+# installer adds them from the unit it installs on (android/release/).
+ifneq ($(HELLO_RELEASE),true)
 $(call inherit-product-if-exists, vendor/solaborate/hello/hello-vendor.mk)
+endif
