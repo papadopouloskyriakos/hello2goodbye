@@ -62,7 +62,12 @@ in_builder "build/soong/soong_ui.bash --make-mode -j$jobs -k10 target-files-pack
 P=$A/out/target/product/hello
 tf=$(ls -t "$P"/obj/PACKAGING/target_files_intermediates/aosp_hello-target_files*.zip | head -1)
 # ro.debuggable must be 0 in whichever property file sets it, and 1 in none
-props=$(find "$P"/{system,system_ext,product,vendor,odm,ramdisk,root} -name '*.prop' 2>/dev/null)
+dirs=()
+for d in system system_ext product vendor odm ramdisk root; do
+    if [ -d "$P/$d" ]; then dirs+=("$P/$d"); fi
+done
+props=$(find "${dirs[@]}" -name '*.prop')
+[ -n "$props" ] || { echo "no property files under $P" >&2; exit 1; }
 grep -h '^ro.debuggable=' $props | sort -u | grep -qx 'ro.debuggable=0' &&
     ! grep -qx 'ro.debuggable=1' $props ||
     { echo "not a release build: ro.debuggable is not 0 everywhere" >&2; exit 1; }
@@ -117,7 +122,8 @@ print('every app and APEX module is mapped to the release keys; build tags', tag
 PY
 platform_test=$(openssl x509 -in "$A/build/make/target/product/security/platform.x509.pem" -noout -fingerprint -sha256)
 unzip -p "$signed" SYSTEM/framework/framework-res.apk > "$rel/work/framework-res.apk"
-got=$(in_builder "out/host/linux-x86/bin/apksigner verify --print-certs $rel/work/framework-res.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
+certs=$(in_builder "out/host/linux-x86/bin/apksigner verify --print-certs $rel/work/framework-res.apk")
+got=$(printf '%s\n' "$certs" | sed -n 's/.*certificate SHA-256 digest: //p' | sed -n 1p)
 [ -n "$got" ] && ! echo "$platform_test" | tr -d ':' | grep -qi "$got" ||
     { echo "framework-res.apk is still signed with the test platform key" >&2; exit 1; }
 echo "framework-res.apk certificate SHA-256 $got (not the test key)"
