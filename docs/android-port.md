@@ -19,7 +19,11 @@ results per component). Working after boot, with no manual steps:
   (accelerometer). The LED ring around the lens pulses while Android starts, lights while an app uses the camera and blinks while a call rings.
 - Microphone and HDMI audio through AOSP's default audio HAL, at the same time. Two kernel patches
   were needed for the codec (0005: its clock comes from the I2S bit clock, 0006: no click at the
-  start of a recording).
+  start of a recording). Two patches to the HAL itself: AOSP 17 r1's version paced
+  itself for the emulator and lost 1 microphone buffer in 8 (0005 reads ALSA directly, as r2
+  does), and used the emulator's 85 ms buffers (0004: 20 ms). With a lower microphone gain and no
+  automatic noise suppressor, WebRTC's echo canceller removes 56-58 dB of the TV's echo in
+  recordings of test speech, 2 dB before ([logs/2026-12-05-echo.md](logs/2026-12-05-echo.md)).
 - Ethernet with a fixed MAC address, a serial number (both derived from the SoC's eFuse by
   U-Boot), Wi-Fi and Bluetooth up at boot.
 - Google Meet, Microsoft Teams, Zoom and Jitsi Meet install as 32-bit apps and start. Meet needs
@@ -42,8 +46,8 @@ Wi-Fi joins WPA2 networks on 2.4 and 5 GHz and Bluetooth pairs
 
 Not done yet: everything that needs a person at the device, listed at the end of the Android 17
 results in [verification.md](verification.md#still-needing-a-person-android-17): above all a
-call in Zoom, Teams and Jitsi Meet (Google Meet works on a TV), the echo tests and the remote's
-buttons pressed by hand.
+call in Zoom, Teams and Jitsi Meet (Google Meet works on a TV), echo with a person talking and
+the remote's buttons pressed by hand.
 
 The board turns out to be a close relative of the Firefly-RK3288 reference design: the same
 ACT8846 and SYR827/SYR828 power chips and the same Ethernet wiring. The device tree

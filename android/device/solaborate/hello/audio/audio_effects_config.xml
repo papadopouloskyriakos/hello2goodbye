@@ -7,7 +7,14 @@
          input as the playback reference. Listed, it was applied to every voice call capture
          (preprocess below) without cancelling anything, and AcousticEchoCanceler.isAvailable()
          told apps there was an echo canceller. WebRTC already ignores this AOSP implementation;
-         other apps may not. Without it, apps rely on their own echo cancellers. -->
+         other apps may not. Without it, apps rely on their own echo cancellers.
+         The noise suppressor is not applied automatically either (2026-12-05): an app's echo
+         canceller needs the microphone signal unchanged, and its own noise suppression runs after
+         the echo canceller. Applied to every voice call capture, AOSP's suppressor ran in front of
+         it, and WebRTC leaves it on: it ignores this implementation and so never switches it off.
+         Measured on the HELLO with a TV and WebRTC's echo canceller run on the recordings: with
+         the suppressor on, the echo left after cancelling stood a little further above the noise
+         (docs/logs/2026-12-05-echo.md). Apps can still ask for it. -->
     <!-- Overview.
          This example config file was copy from existing one: frameworks/av/media/libeffects/data/
          audio_effects.xml, with effect library names updated to AIDL libraries we currently have.
@@ -98,12 +105,6 @@
         <effect name="extension_effect" library="extensioneffect" uuid="fa81dd00-588b-11ed-9b6a-0242ac120002" type="fa81de0e-588b-11ed-9b6a-0242ac120002"/>
         <effect name="noise_suppression" library="pre_processing" uuid="c06c8400-8e06-11e0-9cb6-0002a5d5c51b"/>
     </effects>
-
-    <preprocess>
-        <stream type="voice_communication">
-            <apply effect="noise_suppression"/>
-        </stream>
-    </preprocess>
 
     <!-- Audio pre processor configurations.
          The pre processor configuration is described in a "preprocess" element and consists in a

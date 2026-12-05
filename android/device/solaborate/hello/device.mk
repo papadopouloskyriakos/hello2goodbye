@@ -146,6 +146,11 @@ $(call inherit-product, $(FIREFLY_DEVICE_PATH)/graphics/graphics.mk)
 # (aosp-patches/drm_hwcomposer-0001) gives it the last mode the TV ran in; this is the size before
 # any TV was seen, so that apps lay out as on the TV and get no configuration change when it comes.
 PRODUCT_VENDOR_PROPERTIES += ro.vendor.hwc.drm.headless_mode=1920x1080
+# ALSA ring twice the audio HAL's buffer (4 periods of 512 frames for 1024-frame HAL buffers,
+# system/media alsa_utils profile_fill_builtin_device_info): the primary stream reads and writes ALSA
+# directly from a thread without real-time priority (aosp-patches/hardware-interfaces-0005), and a
+# capture ring only one buffer deep is overwritten whenever that thread is late by a few ms.
+PRODUCT_VENDOR_PROPERTIES += ro.hardware.audio.tinyalsa.period_size_multiplier=2
 
 # Boot animation: the hello2goodbye wordmark (bootanimation/make-bootanimation.py)
 PRODUCT_COPY_FILES += \

@@ -32,8 +32,15 @@ struct setting {
 };
 
 static const struct setting route[] = {
-	/* IN2 boost: stock left it at 0 (about -87 dBFS in a recording); 4 gives a usable level. */
-	{ "IN2 Boost", "4" },
+	/*
+	 * IN2 boost: stock left it at 0 (about -87 dBFS in a recording). 1 (20 dB) since 2026-12-05,
+	 * measured on a TV: at 4 (35 dB) the TV's sound came back 16-19 dB louder than it was played,
+	 * so a call's far end clipped the microphone, which no echo canceller can undo. At 1 the echo
+	 * is 11-13 dB lower; WebRTC's echo canceller, run on recordings at the same TV volume, removed
+	 * 33 dB of echo at 1 and 23 dB at 4 (docs/logs/2026-12-05-echo.md). Apps raise a quiet voice
+	 * digitally after their echo canceller.
+	 */
+	{ "IN2 Boost", "1" },
 	{ "RECMIXL BST2 Switch", "1" },
 	{ "RECMIXR BST2 Switch", "1" },
 	{ "Stereo ADC1 Mux", "ADC" },

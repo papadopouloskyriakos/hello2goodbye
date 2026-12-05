@@ -1,0 +1,30 @@
+audio: default primary module with 20 ms buffers instead of the emulator's 85 ms
+
+AOSP's default audio HAL sizes every PCM stream of the primary module from a nominal latency of
+85 ms, 4096 frames at 48 kHz. Its comment says this value lets the virtual device (the emulator)
+pass CTS and that hardware implementations should have significantly lower latency. On the
+HELLO the 4096 frames were used at each stage: AudioFlinger's mixer and record threads, the
+HAL's pipe and the ALSA buffer, for playback and for capture. All of it is delay that a call
+app's echo canceller has to cover between the sound it plays and its echo in the microphone.
+20 ms rounds to 1024 frames.
+
+Measured on a TV on 2026-12-05, together with patch 0005: WebRTC's echo canceller, fed with the
+far end and the microphone in the order a call app hands them over, estimates the echo delay at
+236-252 ms, 420 ms before. The delay was steady before and after (sweeps agree within 1 ms).
+
+diff --git a/audio/aidl/default/ModulePrimary.cpp b/audio/aidl/default/ModulePrimary.cpp
+index 9e4e9e7..e70461c 100644
+--- a/audio/aidl/default/ModulePrimary.cpp
++++ b/audio/aidl/default/ModulePrimary.cpp
+@@ -154,7 +154,10 @@ int32_t ModulePrimary::getNominalLatencyMs(const AudioPortConfig& portConfig) {
+     // 85 ms is chosen considering 4096 frames @ 48 kHz. This is the value which allows
+     // the virtual Android device implementation to pass CTS. Hardware implementations
+     // should have significantly lower latency.
+-    static constexpr int32_t kStandardLatencyMs = 85;
++    // HELLO: 20 ms (1024 frames @ 48 kHz after rounding). With 85 ms, every playback and capture
++    // stream had 4096-frame buffers at several stages, which a call app's echo canceller has to
++    // span as delay between the sound it plays and the echo of it in the microphone signal.
++    static constexpr int32_t kStandardLatencyMs = 20;
+     return hasMmapFlag(portConfig.flags.value()) ? kLowLatencyMs : kStandardLatencyMs;
+ }
+ 
