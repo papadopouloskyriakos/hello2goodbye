@@ -58,7 +58,9 @@ PRODUCT_PACKAGES_DEBUG += hello-diag.sh
 
 # Home screen for a meeting room (home/): the video call apps, today's video meetings from the
 # calendar and a field for meeting links, light and dark skin, usable with the IR remote's D-pad
-# or a pointer. Launcher3 stays installed: it provides the recent apps screen and the taskbar.
+# or a pointer. It replaces Launcher3 (Quickstep), which is left out of the build (home/Android.bp
+# overrides): without a navigation bar, Launcher3's taskbar code crashed at every start
+# (2026-12-05). There is no recent apps screen; the home screen lists every app.
 PRODUCT_PACKAGES += Hello2goodbyeHome
 PRODUCT_COPY_FILES += \
     $(HELLO_DEVICE_PATH)/permissions/privapp-permissions-hello2goodbye-home.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/privapp-permissions-hello2goodbye-home.xml \

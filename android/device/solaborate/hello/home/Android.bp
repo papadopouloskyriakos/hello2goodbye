@@ -9,6 +9,12 @@ android_app {
     // privileged, so that the priority of its HOME filter counts and it is the default home app
     privileged: true,
     product_specific: true,
+    // Replaces AOSP's launcher, which then is not installed. The HELLO has no navigation bar
+    // (overlay-framework config_showNavigationBar), and Launcher3's taskbar code crashed at every
+    // start without one: TaskbarNavButtonController.onRecentsButtonLayoutChanged read a null
+    // TaskbarControllers from a bubble bar callback ("Quickstep keeps stopping", 2026-12-05).
+    // SystemUI then finds no recents service and does not bind (LauncherProxyService).
+    overrides: ["Launcher3QuickStep"],
     optimize: {
         enabled: false,
     },

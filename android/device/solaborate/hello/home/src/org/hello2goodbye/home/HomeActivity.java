@@ -46,6 +46,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.BaseAdapter;
@@ -70,16 +71,16 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Home screen for the HELLO in a meeting room, laid out as a title card: whatever the remote is
- * on (an app, a meeting's Join, a button) is named in large type above a row of the installed
- * video call apps, so that the room can read from the sofa what OK will open. On the right are
- * today's video meetings from the synced calendar, each with Join, and a field for a meeting link
- * or code. Wordmark and clock at the top; network state and quiet buttons (browser, all apps,
- * Settings, light/dark) at the bottom. A meeting that starts within ten minutes takes the focus,
- * so that one press of OK joins it.
+ * Home screen for the HELLO in a meeting room. The room comes first: its clock leads at the top
+ * left, and today's video meetings from the synced calendar fill the right column, each with
+ * Join, above a field for a meeting link or code. The installed video call apps sit in a row of
+ * icons, each with its name under it; no app is named larger than the others (the device is not
+ * any one vendor's). The remote's focus is a ring and a brighter name. Wordmark top right,
+ * network state and quiet buttons (browser, all apps, Settings, light/dark) at the bottom. A
+ * meeting that starts within ten minutes takes the focus, so that one press of OK joins it.
  *
  * Remote: the D-pad moves, OK opens, MENU opens an app's page in Settings, BACK closes the
- * all-apps view. Mouse: pointing names the item, a click opens it, a long click opens the
+ * all-apps view. Mouse: pointing rings the item, a click opens it, a long click opens the
  * Settings page.
  */
 public class HomeActivity extends Activity {
@@ -125,17 +126,6 @@ public class HomeActivity extends Activity {
         }
     }
 
-    /** What the title card shows for a view. */
-    private static final class Card {
-        final CharSequence title;
-        final CharSequence hint;
-
-        Card(CharSequence title, CharSequence hint) {
-            this.title = title;
-            this.hint = hint;
-        }
-    }
-
     private final ExecutorService loader = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
     private final List<App> apps = new ArrayList<>();
@@ -154,8 +144,7 @@ public class HomeActivity extends Activity {
     private View allApps;
     private GridView grid;
     private LinearLayout icons;
-    private TextView title;
-    private TextView hint;
+    private TextView noApps;
     private LinearLayout today;
     private LinearLayout agenda;
     private TextView agendaNote;
@@ -166,10 +155,8 @@ public class HomeActivity extends Activity {
     private TextView date;
     private TextView status;
     private TextView browserButton;
-    private ImageView themeButton;
+    private TextView themeButton;
     private ConnectivityManager connectivity;
-    private CharSequence shownTitle = "";
-    private CharSequence shownHint = "";
 
     private final OnBackInvokedCallback closeAllApps = () -> showAllApps(false);
 
@@ -220,8 +207,7 @@ public class HomeActivity extends Activity {
         allApps = findViewById(R.id.all_apps);
         grid = findViewById(R.id.apps);
         icons = findViewById(R.id.icons);
-        title = findViewById(R.id.title);
-        hint = findViewById(R.id.hint);
+        noApps = findViewById(R.id.no_apps);
         today = findViewById(R.id.today);
         agenda = findViewById(R.id.agenda);
         agendaNote = findViewById(R.id.agenda_note);
@@ -237,6 +223,7 @@ public class HomeActivity extends Activity {
 
         ((TextView) findViewById(R.id.wordmark)).setText(wordmark());
         applyInsets();
+        hideSystemBars();
 
         grid.setAdapter(adapter);
         grid.setOnItemClickListener((parent, view, position, id) -> launch(apps.get(position)));
@@ -245,21 +232,16 @@ public class HomeActivity extends Activity {
             return true;
         });
 
-        setupAction(browserButton, null, v -> {
+        browserButton.setOnClickListener(v -> {
             if (browser != null) {
                 launch(browser);
             }
         });
-        setupAction(findViewById(R.id.action_apps), new Card(getString(R.string.all_apps),
-                getString(R.string.all_apps_hint)), v -> showAllApps(true));
-        setupAction(findViewById(R.id.action_settings), new Card(getString(R.string.settings),
-                getString(R.string.settings_hint)), v -> openSettings());
-        boolean dark = isDark();
-        // the button offers the other skin
-        themeButton.setImageResource(dark ? R.drawable.ic_light : R.drawable.ic_dark);
-        themeButton.setContentDescription(getString(dark ? R.string.to_light : R.string.to_dark));
-        setupAction(themeButton, new Card(getString(dark ? R.string.to_light : R.string.to_dark),
-                getString(R.string.theme_hint)), v -> toggleTheme());
+        findViewById(R.id.action_apps).setOnClickListener(v -> showAllApps(true));
+        findViewById(R.id.action_settings).setOnClickListener(v -> openSettings());
+        // the button says what it switches to
+        themeButton.setText(isDark() ? R.string.to_light : R.string.to_dark);
+        themeButton.setOnClickListener(v -> toggleTheme());
 
         setupLinkField();
 
@@ -377,13 +359,39 @@ public class HomeActivity extends Activity {
         return super.onKeyDown(keyCode, event);
     }
 
-    /** Draws under the system bars; the content keeps clear of them. */
+    /**
+     * Full screen on the TV: the home screen shows its own clock and network state, so the status
+     * bar is hidden here (a swipe from the top edge shows it for a moment). The build has no
+     * navigation bar or taskbar at all (overlay-framework config_showNavigationBar); the remote's
+     * Home and Back keys navigate.
+     */
+    private void hideSystemBars() {
+        WindowInsetsController bars = getWindow().getInsetsController();
+        if (bars == null) {
+            return;
+        }
+        bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        bars.hide(WindowInsets.Type.systemBars());
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            hideSystemBars();
+        }
+    }
+
+    /**
+     * Draws under the system bars; the content keeps clear of any that show. Top and bottom keep
+     * 36 dp (5 % of the height, a TV's title-safe margin) now that no bar takes that room.
+     */
     private void applyInsets() {
         final float dp = getResources().getDisplayMetrics().density;
         findViewById(R.id.root).setOnApplyWindowInsetsListener((v, insets) -> {
             Insets bars = insets.getInsets(WindowInsets.Type.systemBars());
-            content.setPadding(bars.left + (int) (72 * dp), bars.top + (int) (26 * dp),
-                    bars.right + (int) (72 * dp), bars.bottom + (int) (28 * dp));
+            content.setPadding(bars.left + (int) (72 * dp), bars.top + (int) (36 * dp),
+                    bars.right + (int) (72 * dp), bars.bottom + (int) (36 * dp));
             allApps.setPadding(bars.left + (int) (72 * dp), bars.top + (int) (36 * dp),
                     bars.right + (int) (72 * dp), bars.bottom);
             return WindowInsets.CONSUMED;
@@ -408,71 +416,7 @@ public class HomeActivity extends Activity {
         }
     }
 
-    // ---- the title card -------------------------------------------------------------------
-
-    /** Every focusable item names itself in the title card under the remote's focus or a pointer. */
-    private void bindCard(View v, Card card) {
-        v.setTag(R.id.card, card);
-        v.setOnHoverListener((view, event) -> {
-            if (event.getAction() == MotionEvent.ACTION_HOVER_ENTER) {
-                showCard(view);
-            } else if (event.getAction() == MotionEvent.ACTION_HOVER_EXIT) {
-                showCard(getCurrentFocus());
-            }
-            return false;
-        });
-    }
-
-    private void onItemFocus(View v, boolean focused) {
-        if (focused) {
-            showCard(v);
-        }
-    }
-
-    private void showCard(View v) {
-        Card card = v == null ? null : (Card) v.getTag(R.id.card);
-        if (card == null) {
-            card = defaultCard();
-        }
-        setCard(card.title, card.hint);
-    }
-
-    private Card defaultCard() {
-        if (meetingApps.isEmpty()) {
-            return new Card(getString(R.string.no_meeting_apps),
-                    getString(R.string.no_meeting_apps_hint));
-        }
-        return new Card(meetingApps.get(0).label, getString(R.string.press_ok));
-    }
-
-    /** A short fade marks the change, so that the eye notices it from across the room. */
-    private void setCard(CharSequence newTitle, CharSequence newHint) {
-        boolean titleChanged = !newTitle.toString().equals(shownTitle.toString());
-        boolean hintChanged = !newHint.toString().equals(shownHint.toString());
-        if (titleChanged) {
-            shownTitle = newTitle;
-            title.setText(newTitle);
-            title.setAlpha(0.25f);
-            title.setTranslationY(6 * getResources().getDisplayMetrics().density);
-            title.animate().alpha(1f).translationY(0).setDuration(160).start();
-        }
-        if (hintChanged) {
-            shownHint = newHint;
-            hint.setText(newHint);
-            if (!titleChanged) {
-                hint.setAlpha(0.25f);
-                hint.animate().alpha(1f).setDuration(160).start();
-            }
-        }
-    }
-
     // ---- buttons ---------------------------------------------------------------------------
-
-    private void setupAction(View button, Card card, View.OnClickListener click) {
-        bindCard(button, card);
-        button.setOnClickListener(click);
-        button.setOnFocusChangeListener(this::onItemFocus);
-    }
 
     private void focusFirst() {
         if (sFocusThemeButton) {
@@ -485,7 +429,6 @@ public class HomeActivity extends Activity {
         } else {
             findViewById(R.id.action_apps).requestFocus();
         }
-        showCard(getCurrentFocus());
     }
 
     private void showAllApps(boolean show) {
@@ -573,9 +516,6 @@ public class HomeActivity extends Activity {
     // ---- the link field --------------------------------------------------------------------
 
     private void setupLinkField() {
-        Card fieldCard = new Card(getString(R.string.join_title), getString(R.string.join_hint));
-        bindCard(link, fieldCard);
-        link.setOnFocusChangeListener(this::onItemFocus);
         link.setOnEditorActionListener((v, action, event) -> {
             if (action == EditorInfo.IME_ACTION_GO || action == EditorInfo.IME_ACTION_DONE
                     || (event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER
@@ -598,19 +538,9 @@ public class HomeActivity extends Activity {
             public void afterTextChanged(Editable s) {
                 joinLabel.setText(R.string.join_field_label);
                 joinLabel.setTextColor(getColor(R.color.mist));
-                linkJoin.setTag(R.id.card, typedCard());
             }
         });
-        setupAction(linkJoin, typedCard(), v -> joinTyped());
-    }
-
-    /** The Join next to the field names the app the typed link would open in. */
-    private Card typedCard() {
-        Uri uri = MeetingLinks.parse(link.getText().toString());
-        if (uri == null) {
-            return new Card(getString(R.string.join_title), getString(R.string.join_hint));
-        }
-        return new Card(openerLabel(MeetingLinks.intent(this, uri)), uri.toString());
+        linkJoin.setOnClickListener(v -> joinTyped());
     }
 
     private void joinTyped() {
@@ -708,12 +638,16 @@ public class HomeActivity extends Activity {
                 whenView.setTextColor(getColor(R.color.ember));
             }
             ((TextView) row.findViewById(R.id.name)).setText(name);
-            ((TextView) row.findViewById(R.id.opener)).setText(openers.get(i));
+            // the app it opens in; within the hour also how soon it starts (the screen is
+            // rebuilt every minute)
+            long minutes = (m.begin - now + 59_999) / 60_000;
+            ((TextView) row.findViewById(R.id.opener)).setText(!running && minutes <= 60
+                    ? getResources().getQuantityString(R.plurals.opener_starts_in,
+                            (int) minutes, openers.get(i), (int) minutes)
+                    : openers.get(i));
             View join = row.findViewById(R.id.join);
             join.setContentDescription(getString(R.string.join) + " " + name);
-            String hintText = running ? getString(R.string.meeting_running_hint, name)
-                    : getString(R.string.meeting_hint, when, name);
-            setupAction(join, new Card(openers.get(i), hintText), v -> open(intent, name));
+            join.setOnClickListener(v -> open(intent, name));
             agenda.addView(row);
             View rule = new View(this);
             rule.setBackgroundColor(getColor(R.color.rule));
@@ -752,7 +686,6 @@ public class HomeActivity extends Activity {
                 focusFirst();
             }
         }
-        showCard(getCurrentFocus());
     }
 
     private static boolean isInside(View v, View parent) {
@@ -841,7 +774,10 @@ public class HomeActivity extends Activity {
         }
     }
 
-    /** The call apps as bare icons in one row, sized so that they fit the left column. */
+    /**
+     * The call apps in one row, each with its name under it, sized so that they fit the left
+     * column. Every name has the same size: the row offers apps, it is not any one app's screen.
+     */
     private void showMeetingApps() {
         View focused = getCurrentFocus();
         boolean refocus = !shown || focused == null || focused.getTag() instanceof App;
@@ -849,56 +785,49 @@ public class HomeActivity extends Activity {
         icons.removeAllViews();
         float dp = getResources().getDisplayMetrics().density;
         int count = meetingApps.size();
+        noApps.setVisibility(count == 0 ? View.VISIBLE : View.GONE);
         // left column: 1136 dp of content minus the right column (440) and the gap (36), plus
-        // the 12 dp the row reaches left for the focus ring
+        // the 12 dp the row reaches left for the focus ring; a cell is at most 152 dp wide, so
+        // that two-word names wrap under their icon instead of running into the next one
         int available = 672;
-        int iconDp = count == 0 ? 96 : Math.max(56, Math.min(96, available / count - 34));
-        int pad = 12;
+        int cellDp = count == 0 ? 152 : Math.max(96, Math.min(152, available / count));
+        int iconDp = Math.min(96, cellDp - 40);
+        Typeface regular = Typeface.create(getResources().getFont(R.font.ahn), 400, false);
+        Typeface strong = Typeface.create(getResources().getFont(R.font.ahn), 600, false);
         for (int i = 0; i < count; i++) {
             App app = meetingApps.get(i);
-            FrameLayout cell = new FrameLayout(this);
-            int p = (int) (pad * dp);
-            cell.setPadding(p, p, p, p);
-            cell.setForeground(getDrawable(R.drawable.icon_focus));
-            cell.setFocusable(true);
-            cell.setClickable(true);
-            ImageView image = new ImageView(this);
+            View cell = getLayoutInflater().inflate(R.layout.app_cell, icons, false);
+            View frame = cell.findViewById(R.id.frame);
+            ImageView image = cell.findViewById(R.id.icon);
+            TextView name = cell.findViewById(R.id.label);
             image.setImageDrawable(shaped(app.icon));
-            image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            image.getLayoutParams().width = (int) (iconDp * dp);
+            image.getLayoutParams().height = (int) (iconDp * dp);
             if (app.icon instanceof AdaptiveIconDrawable) {
                 roundCorners(image, 22f / 96f);
             }
-            cell.addView(image, new FrameLayout.LayoutParams(
-                    (int) (iconDp * dp), (int) (iconDp * dp)));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            if (i > 0) {
-                lp.leftMargin = (int) (10 * dp);
-            }
+            name.setText(app.label);
+            name.setTypeface(regular);
             cell.setTag(app);
             cell.setContentDescription(app.label);
-            bindCard(cell, new Card(app.label, getString(R.string.press_ok)));
             cell.setOnClickListener(v -> launch(app));
             cell.setOnLongClickListener(v -> {
                 showDetails(app);
                 return true;
             });
+            // the icon grows about its centre; the name keeps its place and turns bright
             cell.setOnFocusChangeListener((v, has) -> {
-                float scale = has ? 1.12f : 1f;
-                v.animate().scaleX(scale).scaleY(scale).setDuration(120).start();
-                onItemFocus(v, has);
+                float scale = has ? 1.1f : 1f;
+                frame.animate().scaleX(scale).scaleY(scale).setDuration(120).start();
+                name.setTypeface(has ? strong : regular);
             });
-            icons.addView(cell, lp);
+            icons.addView(cell, new LinearLayout.LayoutParams((int) (cellDp * dp),
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
         }
 
         browserButton.setVisibility(browser != null ? View.VISIBLE : View.GONE);
-        if (browser != null) {
-            bindCard(browserButton, new Card(browser.label, getString(R.string.browser_hint)));
-        }
         if (refocus && allApps.getVisibility() != View.VISIBLE) {
             focusFirst();
-        } else {
-            showCard(getCurrentFocus());
         }
     }
 

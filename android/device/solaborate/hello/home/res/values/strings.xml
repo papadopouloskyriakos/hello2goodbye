@@ -4,19 +4,11 @@
     <string name="call_light">Light ring on incoming calls</string>
     <string name="cannot_open">Cannot open %1$s</string>
 
-    <!-- what OK opens, shown large; the line under it says what happens -->
-    <string name="press_ok">Press OK to open</string>
-    <string name="no_meeting_apps">No video call app</string>
-    <string name="no_meeting_apps_hint">Open All apps, then Play Store, to install one</string>
-    <string name="join_title">Join a meeting</string>
-    <string name="join_hint">A link, a Google Meet code or a Zoom meeting ID</string>
+    <string name="no_meeting_apps">No video call app yet. Open All apps, then Play Store, to install one.</string>
     <string name="join_not_understood">Not a meeting link, Meet code or Zoom meeting ID</string>
-    <string name="browser_hint">Web pages, and meetings that run in a browser</string>
-    <string name="all_apps_hint">Every installed app</string>
-    <string name="settings_hint">Wi-Fi, Bluetooth, display and apps</string>
+    <!-- the light/dark button names the screen it switches to -->
     <string name="to_light">Light screen</string>
     <string name="to_dark">Dark screen</string>
-    <string name="theme_hint">Switches this screen and the apps</string>
 
     <string name="browser">Browser</string>
     <string name="web_browser">Web browser</string>
@@ -35,9 +27,11 @@
     <string name="now">Now</string>
     <string name="join_field_label">Join with a link or code</string>
     <string name="join_field_hint">meet.google.com/abc-defg-hij</string>
-    <!-- meeting time and title under the app name -->
-    <string name="meeting_hint">%1$s  %2$s</string>
-    <string name="meeting_running_hint">Running now: %1$s</string>
+    <!-- under a meeting's title within the hour before it starts: the app it opens in, and when -->
+    <plurals name="opener_starts_in">
+        <item quantity="one">%1$s, in %2$d minute</item>
+        <item quantity="other">%1$s, in %2$d minutes</item>
+    </plurals>
     <string name="untitled_meeting">Meeting</string>
 
     <string name="net_wifi">Wi-Fi connected</string>

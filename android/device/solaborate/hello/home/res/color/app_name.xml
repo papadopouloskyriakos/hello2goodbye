@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- An app's name in the home row: bright while the remote or the pointer is on the app. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="@color/text" android:state_focused="true" />
+    <item android:color="@color/text" android:state_pressed="true" />
+    <item android:color="@color/text" android:state_hovered="true" />
+    <item android:color="@color/mist" />
+</selector>

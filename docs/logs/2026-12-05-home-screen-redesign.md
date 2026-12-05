@@ -1,5 +1,9 @@
 # 2026-12-05: home screen redesign (title card, today's meetings, join by link)
 
+Update, later the same day: on the TV the title card made the HELLO look like a Google Meet
+device, so it was replaced, and the tablet taskbar was removed. See "Second pass: the room first"
+at the end.
+
 The first home screen ([2026-12-03-home-screen.md](2026-12-03-home-screen.md)) showed the call
 apps as large cards over the project banner. It worked with the remote but looked like a
 template. The owner asked for a better design and for two additions: today's meetings from the
@@ -110,3 +114,64 @@ screen. The owner went back to the home screen without joining.
   the field.
 - Zoom and Teams links in real events: where they arrive (only Meet has been seen).
 - The screen seen from a sofa on a TV, in both skins.
+
+## Second pass: the room first (later on 2026-12-05)
+
+Seen on the owner's TV, the title card failed: with the remote on the first app, "Google Meet" in
+101 sp filled the middle of the screen, and the HELLO read as a Google Meet device rather than a
+room device with Google Meet as one choice. The owner also found the tablet taskbar along the
+bottom edge annoying on a meeting-room TV.
+
+### Design
+
+- **The clock leads**, at the top left in Atkinson Hyperlegible Next Light at 101 sp, with the
+  date under it. The room's time and today's meetings belong to no vendor; no app's name is set
+  larger than the others.
+- **Every call app shows its name under its icon**, on the icon's left edge, in the same size
+  for all. The remote's focus is the accent ring and the name turning bright and semibold; the
+  other names stay grey. Without a background of its own the cell got Android's default grey
+  focus highlight; it is switched off (`defaultFocusHighlightEnabled`).
+- **A meeting within the hour says how soon**: "Google Meet, in 9 minutes" under its title (the
+  list is rebuilt every minute). As before, one that starts within ten minutes takes the focus.
+- **The wordmark** moved to the top right corner, in its own colours.
+- **The light/dark button is text** ("Light screen" or "Dark screen"): with the title card gone,
+  nothing explained the sun icon any more. "Press OK to open" and the other hint lines are gone
+  too; the accent colour still marks only focus and Join.
+
+### No taskbar, no recent apps screen
+
+- AOSP's large-screen setup shows Launcher3's taskbar wherever the window manager has a
+  navigation bar. The build now has none (`config_showNavigationBar` false in the framework
+  overlay; the emulator property `qemu.hw.mainkeys=1` has the same effect and was tried first at
+  runtime). The remote's Home and Back keys navigate. The home screen also hides the status bar
+  (a swipe from the top edge shows it for a moment); it shows its own clock and network state.
+- Without a navigation bar, Launcher3 (shown as "Quickstep"), which still ran in the background
+  as the recent apps screen, crashed twice at every start, and Android showed "Quickstep keeps
+  stopping" on the TV: `TaskbarNavButtonController.onRecentsButtonLayoutChanged` read a null
+  `TaskbarControllers` from a bubble bar callback. The home app now declares that it replaces
+  Launcher3 (`overrides: ["Launcher3QuickStep"]` in `home/Android.bp`), so the build leaves it
+  out. SystemUI then finds no recents service and does not try to bind one
+  (`LauncherProxyService`: `mIsEnabled` false). Emptying `config_recentsComponentName` instead
+  would crash SystemUI, which reads it without a null check. There is no recent apps screen; the
+  home screen lists every app.
+
+### Result on the HELLO
+
+Installed 2026-12-05 as system_ext and product partition updates, written from Android as root
+over Wi-Fi with a read-back compare (evidence level: on the owner's TV; focus checked with
+injected keys):
+
+- Every start since: no crash, no "keeps stopping" dialog, no taskbar or navigation bar window,
+  the home app in front with its permissions.
+- The focus on an app (ring, bright name) and on a meeting's Join; a test meeting 2 to 9 minutes
+  ahead showed its countdown, and its Join took the focus.
+- Not seen yet: an app focused after the grey highlight was switched off (built and installed,
+  but no screenshot with an app focused), the light skin, and the owner's judgement of the
+  design.
+
+A write to a partition from a running Android needs `blockdev --setrw` first: Android marks its
+read-only mounted partitions read-only on the block device too, and `dd` then fails with
+"Operation not permitted". The first attempt stopped the framework before writing, found that,
+and left the boot animation on the TV until the HELLO was switched off and on (nothing had been
+written). The checks now run before the screen goes, and a refused write restarts the framework.
+

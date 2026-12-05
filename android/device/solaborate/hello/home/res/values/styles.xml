@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-<!-- Type scale (sp): 18 / 20 / 22 / 24 / 32 / 43 / 57 / 101, one family (Atkinson Hyperlegible Next).
+<!-- Type scale (sp): 18 / 20 / 22 / 24 / 32 / 43 / 101, one family (Atkinson Hyperlegible Next).
      Sizes are for a TV seen from a sofa: 1 sp is 1.5 pixels on the HELLO's 1080p output. -->
 <resources>
     <style name="T">
@@ -10,22 +10,22 @@
         <item name="android:includeFontPadding">false</item>
     </style>
 
-    <!-- the name of what OK opens: as large as fits the column -->
-    <style name="T.Title">
-        <item name="android:textFontWeight">700</item>
-        <item name="android:letterSpacing">-0.025</item>
-        <item name="android:maxLines">1</item>
-        <item name="android:autoSizeTextType">uniform</item>
-        <item name="android:autoSizeMinTextSize">43sp</item>
-        <item name="android:autoSizeMaxTextSize">101sp</item>
-        <item name="android:autoSizeStepGranularity">1sp</item>
-    </style>
-
+    <!-- the room's clock: the one large thing on the screen, light so that it stays calm -->
     <style name="T.Clock">
         <item name="android:textFontWeight">300</item>
-        <item name="android:textSize">57sp</item>
-        <item name="android:letterSpacing">-0.015</item>
+        <item name="android:textSize">101sp</item>
+        <item name="android:letterSpacing">-0.02</item>
         <item name="android:fontFeatureSettings">"tnum"</item>
+    </style>
+
+    <!-- a call app's name under its icon; up to two lines, so that every row has the same height -->
+    <style name="T.AppName">
+        <item name="android:textSize">20sp</item>
+        <item name="android:textColor">@color/app_name</item>
+        <item name="android:layout_marginTop">6dp</item>
+        <item name="android:lines">2</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:breakStrategy">balanced</item>
     </style>
 
     <style name="T.Heading">

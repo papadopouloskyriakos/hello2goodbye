@@ -6,4 +6,9 @@
          boot); on an installed device: cmd notification allow_listener
          org.hello2goodbye.home/org.hello2goodbye.home.CallLight -->
     <string name="config_defaultListenerAccessPackages" translatable="false">org.hello2goodbye.home</string>
+    <!-- A meeting-room box on a TV: no navigation bar and therefore no tablet taskbar (SystemUI
+         creates the taskbar only where the window manager reports a navigation bar). The
+         remote's Home, Back and Recents keys navigate. Same effect as the emulator's
+         qemu.hw.mainkeys=1 (DisplayPolicy), tested that way on the HELLO on 2026-12-05. -->
+    <bool name="config_showNavigationBar">false</bool>
 </resources>
