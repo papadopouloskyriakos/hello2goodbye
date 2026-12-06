@@ -48,6 +48,8 @@ in_builder() {
         export GOMEMLIMIT=18GiB SOONG_GOMEMLIMIT=24GiB SOONG_GOGC=50 SOONG_NINJA=ninja
         export BUILD_USERNAME=builder BUILD_HOSTNAME=builder HELLO_RELEASE=true
         source build/envsetup.sh >/dev/null
+        # java for the signing tools (the build itself sets up the same JDK on its own)
+        export PATH=$PATH:'"$A"'/prebuilts/jdk/jdk21/linux-x86/bin
         export TARGET_PRODUCT=aosp_hello TARGET_RELEASE=aosp_current
         export TARGET_BUILD_VARIANT=userdebug TARGET_BUILD_TYPE=release TARGET_BUILD_APPS=
         '"$*"
@@ -78,24 +80,30 @@ python3 - "$tf" "$keys" > "$rel/work/sign-args" <<'PY'
 import os, re, sys, zipfile
 tf, keys = sys.argv[1:]
 z = zipfile.ZipFile(tf)
+# -d maps AOSP's test keys (testkey, devkey, platform, shared, media, networkstack, sdk_sandbox)
 args = ['-d', keys]
 test = 'build/make/target/product/security/'
-default = {'testkey', 'devkey', 'platform', 'shared', 'media'}
-names = set()
+default = {'testkey', 'devkey', 'platform', 'shared', 'media', 'networkstack', 'sdk_sandbox'}
+certs = set()
 for line in z.read('META/apkcerts.txt').decode().splitlines():
-    cert = re.search(r'certificate="([^"]*)"', line).group(1)
-    if cert in ('PRESIGNED', ''):
+    m = re.search(r'certificate="([^"]*)"', line)
+    if not m or m.group(1) in ('PRESIGNED', ''):
         continue
-    if not cert.startswith(test):
-        sys.exit('no key mapping for %s' % line)
-    names.add(cert[len(test):].replace('.x509.pem', ''))
-for n in sorted(names - default):
-    if not os.path.exists(os.path.join(keys, n + '.pk8')):
-        sys.exit('make a key named %s in %s' % (n, keys))
-    args += ['-k', test + n + '=' + os.path.join(keys, n)]
+    certs.add(re.sub(r'\.x509\.pem$', '', m.group(1)))
+for c in sorted(certs):
+    n = c[len(test):] if c.startswith(test) else None
+    if n in default:
+        continue
+    if n and os.path.exists(os.path.join(keys, n + '.pk8')):
+        dest = os.path.join(keys, n)
+    else:
+        # A key kept in the AOSP source for one module (or a test app): public, so it is replaced
+        # by the release key, as AOSP's signing guide does for the module APKs
+        dest = os.path.join(keys, 'releasekey')
+    args += ['-k', c + '=' + dest]
 for line in z.read('META/apexkeys.txt').decode().splitlines():
     f = dict(re.findall(r'(\w+)="([^"]*)"', line))
-    if f.get('private_key') == 'PRESIGNED':
+    if not f or f.get('private_key') == 'PRESIGNED':
         continue
     args += ['-e', f['name'] + '=' + os.path.join(keys, 'apex'),
              '--extra_apex_payload_key', f['name'] + '=' + os.path.join(keys, 'apex_payload.pem')]
@@ -108,25 +116,12 @@ in_builder "export PATH=out/host/linux-x86/bin:\$PATH; mapfile -t a < $rel/work/
     img_from_target_files $signed $rel/work/img.zip"
 
 stage "checking the signatures"
-python3 - "$signed" "$A/build/make/target/product/security" <<'PY'
-import re, sys, zipfile
-z = zipfile.ZipFile(sys.argv[1])
-bad = [l for l in z.read('META/apkcerts.txt').decode().splitlines()
-       if 'build/make/target/product/security/' in l]
-bad += [l for l in z.read('META/apexkeys.txt').decode().splitlines()
-        if 'build/make/target/product/security/' in l or '.avbpubkey"' in l and 'testkey' in l]
-tags = re.search(r'^ro\.build\.tags=(.*)$', z.read('SYSTEM/build.prop').decode(), re.M).group(1)
-if bad or tags != 'release-keys':
-    sys.exit('still signed with test keys (tags %s):\n%s' % (tags, '\n'.join(bad[:20])))
-print('every app and APEX module is mapped to the release keys; build tags', tags)
-PY
-platform_test=$(openssl x509 -in "$A/build/make/target/product/security/platform.x509.pem" -noout -fingerprint -sha256)
-unzip -p "$signed" SYSTEM/framework/framework-res.apk > "$rel/work/framework-res.apk"
-certs=$(in_builder "out/host/linux-x86/bin/apksigner verify --print-certs $rel/work/framework-res.apk")
-got=$(printf '%s\n' "$certs" | sed -n 's/.*certificate SHA-256 digest: //p' | sed -n 1p)
-[ -n "$got" ] && ! echo "$platform_test" | tr -d ':' | grep -qi "$got" ||
-    { echo "framework-res.apk is still signed with the test platform key" >&2; exit 1; }
-echo "framework-res.apk certificate SHA-256 $got (not the test key)"
+# the signing tool copies apkcerts.txt and apexkeys.txt unchanged: check the files themselves
+rm -rf "$rel/work/check"; mkdir -p "$rel/work/check"
+cp "$here/check-signatures.py" "$rel/work/"
+in_builder "export PATH=out/host/linux-x86/bin:\$PATH;
+    python3 $rel/work/check-signatures.py $signed $keys $rel/work/check"
+rm -rf "$rel/work/check"
 
 stage "bundle $name"
 b=$rel/$name
