@@ -6,7 +6,7 @@ Jitsi Meet and similar apps, on the TV it is plugged into. It has nothing to do 
 which switched the HELLO's cloud service off in 2022.
 
 Project, sources and the full list of what works: https://github.com/papadopouloskyriakos/hello2goodbye
-(`docs/verification.md`).
+(`docs/verification.md`). Step-by-step guide with troubleshooting: `docs/install.md` there.
 
 **Installing erases the HELLO's built-in storage.** The installer first saves a copy of all of
 it on your PC, and `restore.sh` puts it back. This has been done on one HELLO, the author's; other
@@ -38,8 +38,8 @@ units may differ (see "Risks").
    - restarts the HELLO.
 4. Unplug the USB cable. The first start takes about 5 minutes and ends on the home screen.
 5. Choose the Wi-Fi network, the time zone and the language in Settings (on the home screen:
-   Settings). A USB mouse, keyboard or air-mouse remote is easiest; the HELLO's own remote works
-   for moving between items.
+   Settings). Use a USB mouse, keyboard or air-mouse remote: the HELLO's own infrared remote has
+   not been tried on hello2goodbye yet.
 
 With Google's apps: add your Google account in Settings (accounts). Google Play may refuse
 to work ("This device isn't Play Protect certified") until you register the device's Google

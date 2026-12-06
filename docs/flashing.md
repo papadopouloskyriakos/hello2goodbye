@@ -1,7 +1,8 @@
 # Installing the new build
 
-The simple way is the release: download it and run its installer on a Linux PC (see "The
-release" below). It installs on the HELLO's eMMC, after copying all of the eMMC to your PC.
+The simple way is the release: download it and run its installer on a Linux PC. **For that,
+follow [install.md](install.md), step by step.** This page is for building and installing your
+own images.
 
 If you build Android 17 yourself, there are two ways to install it, both run on the author's
 unit:

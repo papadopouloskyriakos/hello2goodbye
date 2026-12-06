@@ -47,8 +47,8 @@ other apps have not made a call yet. Results per
 component: [docs/verification.md](docs/verification.md). Release 1.0 is on the
 [releases page](https://github.com/papadopouloskyriakos/hello2goodbye/releases) (verified
 2026-12-06: installed on the author's unit with its installer, checked, and the unit put back;
-[log](docs/logs/2026-12-06-release-1.0.md)). [docs/flashing.md](docs/flashing.md) explains how to
-install it or build it yourself, and
+[log](docs/logs/2026-12-06-release-1.0.md)). [docs/install.md](docs/install.md) explains how to
+install it step by step, [docs/flashing.md](docs/flashing.md) how to build it yourself, and
 [docs/android-port.md](docs/android-port.md) what is still missing and what was decided against.
 
 Earlier steps, verified 2026-12-02:
@@ -65,15 +65,19 @@ Earlier steps, verified 2026-12-02:
 
 ## If you own a HELLO
 
-1. Read [docs/hardware.md](docs/hardware.md) and get a USB-A to USB-A data cable.
-2. Make a full backup first: [docs/backup.md](docs/backup.md). Every unit carries its own
-   serial number, MAC addresses and calibration; your backup is the only copy.
-3. Optional: open up the stock system with [docs/stock-adb.md](docs/stock-adb.md).
-4. To install Android 17, download the release from this project's
-   [releases page](https://github.com/papadopouloskyriakos/hello2goodbye/releases) and
-   run its installer on a Linux PC (it backs up the whole eMMC first), or build it yourself:
-   [docs/flashing.md](docs/flashing.md). A build needs a Linux PC with about 400 GB of free disk
-   and 24 GB of RAM with 32 GB of swap, or more.
+**To install it, follow [docs/install.md](docs/install.md): step by step, from downloading the
+release to the home screen on your TV.** You need a Linux PC, a USB A-to-A data cable, a pin for
+the RES button, a USB mouse or keyboard for the first setup, and about an hour. The installer
+first copies your HELLO's whole storage to the PC (your unit's calibration is in it), and
+`restore.sh` puts your old system back from that copy.
+
+Other ways, for the curious:
+
+- Back up the stock system by hand: [docs/backup.md](docs/backup.md) (the installer does this
+  for you).
+- Open up the stock system with root adb: [docs/stock-adb.md](docs/stock-adb.md).
+- Build Android 17 yourself: [docs/flashing.md](docs/flashing.md). A build needs a Linux PC with
+  about 400 GB of free disk and 24 GB of RAM with 32 GB of swap, or more.
 
 Reports from other units are welcome, especially a different board revision or stock firmware
 version. Open an issue. Do not post serial numbers, MAC addresses or Wi-Fi details.
@@ -86,6 +90,7 @@ version. Open an issue. Do not post serial numbers, MAC addresses or Wi-Fi detai
 
 ## Repository layout
 
+    docs/install.md         installing the release, step by step
     docs/hardware.md        what is inside, ports, flashing mode
     docs/wiring.md          buses, GPIOs and power rails, for kernel work
     docs/backup.md          full eMMC backup over USB
