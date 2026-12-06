@@ -39,10 +39,12 @@ for f in "$ubs/idbloader.img" "$ubs/u-boot-dtb.img" "$ubr/hello-ram-uboot-loader
     [ -s "$f" ] || { echo "missing $f" >&2; exit 1; }
 done
 
+# The keys directory is mounted writable: when the signing tool puts the OTA certificate into the
+# images, AOSP's zip helper briefly changes that file's mode and time stamp (and restores them).
 in_builder() {
     docker run --rm --init --user "$(id -u):$(id -g)" --env HOME="$W/.home" \
         --volume /etc/passwd:/etc/passwd:ro --volume /etc/group:/etc/group:ro \
-        --volume "$W:$W" --volume "$keys:$keys:ro" --workdir "$A" "$image" bash -c '
+        --volume "$W:$W" --volume "$keys:$keys" --workdir "$A" "$image" bash -c '
         set -eo pipefail
         export PATH='"$W"'/tools/mesa-native/install/bin:$PATH GOMAXPROCS='"$jobs"'
         export GOMEMLIMIT=18GiB SOONG_GOMEMLIMIT=24GiB SOONG_GOGC=50 SOONG_NINJA=ninja
