@@ -39,12 +39,14 @@ for f in "$ubs/idbloader.img" "$ubs/u-boot-dtb.img" "$ubr/hello-ram-uboot-loader
     [ -s "$f" ] || { echo "missing $f" >&2; exit 1; }
 done
 
-# The keys directory is mounted writable: when the signing tool puts the OTA certificate into the
-# images, AOSP's zip helper briefly changes that file's mode and time stamp (and restores them).
+# The keys directory is mounted writable, at /release-keys: when the signing tool puts the OTA
+# certificate into the images, AOSP's zip helper briefly changes that file's mode and time stamp
+# (and restores them), and it names the certificate in otacerts.zip by its path, which must not
+# carry the build machine's user or folders.
 in_builder() {
     docker run --rm --init --user "$(id -u):$(id -g)" --env HOME="$W/.home" \
         --volume /etc/passwd:/etc/passwd:ro --volume /etc/group:/etc/group:ro \
-        --volume "$W:$W" --volume "$keys:$keys" --workdir "$A" "$image" bash -c '
+        --volume "$W:$W" --volume "$keys:/release-keys" --workdir "$A" "$image" bash -c '
         set -eo pipefail
         export PATH='"$W"'/tools/mesa-native/install/bin:$PATH GOMAXPROCS='"$jobs"'
         export GOMEMLIMIT=18GiB SOONG_GOMEMLIMIT=24GiB SOONG_GOGC=50 SOONG_NINJA=ninja
@@ -80,7 +82,8 @@ stage "signing with the keys in $keys"
 mkdir -p "$rel/work"
 python3 - "$tf" "$keys" > "$rel/work/sign-args" <<'PY'
 import os, re, sys, zipfile
-tf, keys = sys.argv[1:]
+tf, hostkeys = sys.argv[1:]
+keys = '/release-keys'  # where in_builder mounts them
 z = zipfile.ZipFile(tf)
 # -d maps AOSP's test keys (testkey, devkey, platform, shared, media, networkstack, sdk_sandbox)
 args = ['-d', keys]
@@ -96,7 +99,7 @@ for c in sorted(certs):
     n = c[len(test):] if c.startswith(test) else None
     if n in default:
         continue
-    if n and os.path.exists(os.path.join(keys, n + '.pk8')):
+    if n and os.path.exists(os.path.join(hostkeys, n + '.pk8')):
         dest = os.path.join(keys, n)
     else:
         # A key kept in the AOSP source for one module (or a test app): public, so it is replaced
@@ -122,8 +125,14 @@ stage "checking the signatures"
 rm -rf "$rel/work/check"; mkdir -p "$rel/work/check"
 cp "$here/check-signatures.py" "$rel/work/"
 in_builder "export PATH=out/host/linux-x86/bin:\$PATH;
-    python3 $rel/work/check-signatures.py $signed $keys $rel/work/check"
+    python3 $rel/work/check-signatures.py $signed /release-keys $rel/work/check"
 rm -rf "$rel/work/check"
+python3 - "$signed" <<'PY'
+import io, sys, zipfile
+z = zipfile.ZipFile(sys.argv[1])
+names = zipfile.ZipFile(io.BytesIO(z.read('SYSTEM/etc/security/otacerts.zip'))).namelist()
+sys.exit(0 if names == ['release-keys/releasekey.x509.pem'] else 'otacerts.zip holds %s' % names)
+PY
 
 stage "bundle $name"
 b=$rel/$name
@@ -134,6 +143,8 @@ for p in system system_ext product vendor; do
     if [ "$(head -c 4 "$i" | od -An -tx1 | tr -d ' ')" = 3aff26ed ]; then
         in_builder "out/host/linux-x86/bin/simg2img $i $i.raw" && mv "$i.raw" "$i"
     fi
+    # nothing from the build machine's home folder (zip entry names drop the leading /)
+    ! grep -qaF -e "${HOME#/}/" "$i" || { echo "$p.img contains the path ${HOME#/}/" >&2; exit 1; }
     xz -T0 -6 -c "$i" > "$b/images/$p.img.xz"
 done
 # The signing tool rewrites the build tags in the ramdisk's build.prop. Its boot.img leaves out the
@@ -178,15 +189,20 @@ Build fingerprint: $(unzip -p "$signed" SYSTEM/build.prop | sed -n 's/^ro.system
 TXT
 chmod +x "$b"/*.sh "$b"/*.py
 (cd "$b" && find . -type f ! -name SHA256SUMS | sort | xargs sha256sum > SHA256SUMS)
-(cd "$rel" && tar -cf "$name.tar" "$name" && sha256sum "$name.tar" > "$name.tar.sha256")
+# owner root in the archives, not the build machine's user
+own=(--owner=0 --group=0 --numeric-owner)
+(cd "$rel" && tar "${own[@]}" -cf "$name.tar" "$name" && sha256sum "$name.tar" > "$name.tar.sha256")
 
 stage "source archives for the GPL parts"
 # the patched trees the binaries were built from (both U-Boot builds use the same tree, with
 # different configurations: bootloader/build-ram-uboot.sh)
-tar -C "$kout/work" -cJf "$rel/$name-kernel-source.tar.xz" --exclude=.git --exclude=__pycache__ linux-6.18.60
-tar -C "$ubs/work" -cJf "$rel/$name-u-boot-source.tar.xz" --exclude=.git --exclude=__pycache__ u-boot
+tar "${own[@]}" -C "$kout/work" -cJf "$rel/$name-kernel-source.tar.xz" --exclude=.git --exclude=__pycache__ linux-6.18.60
+tar "${own[@]}" -C "$ubs/work" -cJf "$rel/$name-u-boot-source.tar.xz" --exclude=.git --exclude=__pycache__ u-boot
 cmp -s <(cd "$ubs/work/u-boot" && find . -path ./.git -prune -o -name __pycache__ -prune -o -type f -print0 | sort -z | xargs -0 sha256sum) \
        <(cd "$ubr/work/u-boot" && find . -path ./.git -prune -o -name __pycache__ -prune -o -type f -print0 | sort -z | xargs -0 sha256sum) ||
     { echo "the two U-Boot builds used different source trees: publish both" >&2; exit 1; }
+for a in "$rel/$name.tar" "$rel/$name-kernel-source.tar.xz" "$rel/$name-u-boot-source.tar.xz"; do
+    [ -z "$(tar -tvf "$a" | awk '$2 != "0/0"' | head -1)" ] || { echo "$a: files not owned by 0/0" >&2; exit 1; }
+done
 ls -l "$rel"/$name*
 stage "done"
