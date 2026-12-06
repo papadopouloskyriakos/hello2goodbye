@@ -136,15 +136,18 @@ for p in system system_ext product vendor; do
     fi
     xz -T0 -6 -c "$i" > "$b/images/$p.img.xz"
 done
-# The signing tool leaves the boot ramdisk alone (no keys in it here): check, then take the build's
-python3 - "$tf" "$signed" <<'PY'
-import sys, zipfile
-a, b = (zipfile.ZipFile(p) for p in sys.argv[1:])
-ra = {i.filename: i.CRC for i in a.infolist() if i.filename.startswith('BOOT/RAMDISK/')}
-rb = {i.filename: i.CRC for i in b.infolist() if i.filename.startswith('BOOT/RAMDISK/')}
-sys.exit(0 if ra == rb else 'signing changed the ramdisk: build it from the signed target files')
-PY
-cp "$P/ramdisk.img" "$b/images/ramdisk.img"
+# The signing tool rewrites the build tags in the ramdisk's build.prop. Its boot.img leaves out the
+# device nodes (AOSP passes META/ramdisk_node_list only to init_boot images), so make the ramdisk
+# as the build's Makefile does, from the signed files, and check it against the build's.
+rm -rf "$rel/work/rd"; mkdir -p "$rel/work/rd"
+(cd "$rel/work/rd" && unzip -q "$signed" 'BOOT/RAMDISK/*' META/boot_filesystem_config.txt)
+in_builder "out/host/linux-x86/bin/mkbootfs -n system/core/rootdir/ramdisk_node_list \
+    -f $rel/work/rd/META/boot_filesystem_config.txt $rel/work/rd/BOOT/RAMDISK | gzip -9n \
+    > $b/images/ramdisk.img"
+python3 "$here/compare-ramdisk.py" "$P/ramdisk.img" "$b/images/ramdisk.img" system/etc/ramdisk/build.prop
+grep -qx 'ro.bootimage.build.tags=release-keys' "$rel/work/rd/BOOT/RAMDISK/system/etc/ramdisk/build.prop" ||
+    { echo "the ramdisk's build.prop is not tagged release-keys" >&2; exit 1; }
+rm -rf "$rel/work/rd"
 cp "$kout/zImage" "$kout/rk3288-hello.dtb" "$b/boot/"
 cp "$ubs/idbloader.img" "$ubs/u-boot-dtb.img" "$ubr/hello-ram-uboot-loader.bin" "$b/bootloader/"
 cp "$here/bundle/install.sh" "$here/bundle/restore.sh" "$here/bundle/hello-release-tool.py" \
