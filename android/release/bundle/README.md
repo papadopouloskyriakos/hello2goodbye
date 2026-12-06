@@ -61,9 +61,9 @@ HELLO starts the stock system: it switches that port to host mode and puts 5 V o
   number" seven times in Settings > About). `--adb-key ~/.android/adbkey.pub` switches it on from the
   first start for that one computer, over USB and over the network (port 5555). adb asks on the
   TV screen before it accepts any other computer. The release is a userdebug build with
-  `ro.debuggable=0`: `adb root` is refused, but `su` is present, so a computer that adb accepts
-  can get root with `adb shell su`. (Whoever can hold RES with a PC attached can replace the
-  whole system anyway: there is no verified boot.)
+  `ro.debuggable=0`: `adb root` is refused, and so is `adb shell su` ("su: setgid failed";
+  seen 2026-12-06), so adb gives no root. (Whoever can hold RES with a PC attached can replace
+  the whole system anyway: there is no verified boot.)
 - **Signed with the project's own release keys**, not Android's public test keys.
 - No setup wizard and no lock screen: it is a shared meeting-room device. Anyone with the remote
   can use the accounts signed in on it.
@@ -76,6 +76,10 @@ HELLO starts the stock system: it switches that port to host mode and puts 5 V o
 - Tested on one unit. Before you install, you can check that your HELLO behaves like the
   author's without writing anything: `docs/ram-boot.md` in the project runs the bootloader and
   Linux from memory.
+- The installer and `restore.sh` were run on the author's unit while it ran an earlier
+  hello2goodbye (2026-12-06), so the manufacturer files came from that system. Taking them from
+  the stock system was checked on a copy of the author's stock eMMC (the same files, byte for
+  byte), not on a unit.
 - If the new bootloader fails on a unit before it can be reached over USB, holding RES at power
   on still gives the chip's own USB mode on the author's unit (verified); if that also fails, the
   way back needs the case opened.

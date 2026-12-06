@@ -1,7 +1,10 @@
 # Installing the new build
 
-There is no release to download yet: you build Android 17 yourself and install it. Two ways,
-both run on the author's unit:
+The simple way is the release: download it and run its installer on a Linux PC (see "The
+release" below). It installs on the HELLO's eMMC, after copying all of the eMMC to your PC.
+
+If you build Android 17 yourself, there are two ways to install it, both run on the author's
+unit:
 
 - **From a microSD card**, leaving the eMMC and the stock system untouched. Verified 2026-12-02,
   with the difference noted below.
@@ -34,19 +37,52 @@ Before anything else:
 - Run U-Boot and mainline Linux from RAM once, to see that your unit behaves like the author's:
   [ram-boot.md](ram-boot.md).
 
+## The release
+
+Verified 2026-12-06 on the author's HELLO while it ran an earlier hello2goodbye: `install.sh`
+with `--gapps` and `--adb-key`, checks on the release, then `restore.sh` back to the previous
+system, read back identical and with its state unchanged
+([logs/2026-12-06-release-1.0.md](logs/2026-12-06-release-1.0.md)). From a stock system the
+installer takes the HELLO maker's files out of the stock `system` partition; that step was
+checked on a copy of the author's stock eMMC (the same files, byte for byte), not on a unit.
+
+What you need: a Linux PC (x86-64) with 11 GB of free disk, the USB-A to USB-A cable, and
+optionally the MindTheGapps zip for Google's apps. No build machine, no backup made beforehand:
+the installer makes one.
+
+1. Download `hello2goodbye-<version>.tar` from the project's GitHub releases, check it against
+   `SHA256SUMS`, unpack it and read its `README.md`.
+2. `sudo ./install.sh` (add `--gapps <MindTheGapps zip>` for Google's apps,
+   `--adb-key ~/.android/adbkey.pub` for adb from the first start). It starts the eMMC reader in
+   the HELLO's memory, copies the whole eMMC to `hello-backup-<date>/hello-emmc.img` (read twice,
+   compared), takes the HELLO's own Wi-Fi and Bluetooth firmware and calibration files out of
+   that copy (from the stock system, or from an installed hello2goodbye), asks, and writes.
+3. Going back: `sudo ./restore.sh hello-backup-<date>/hello-emmc.img` writes the copy back and
+   compares it with the eMMC.
+
+What the release leaves out, and why: [../android/release/README.md](../android/release/README.md).
+
 ## Build (all ways)
 
 You need a Linux PC that can build AOSP (x86-64, about 400 GB of disk, ideally 64 GB of RAM;
-32 GB with swap works when the build runs with fewer jobs), docker, `rkdeveloptool`, `fastboot`,
+24 GB with 32 GB of swap and 12 jobs worked on 2026-12-05), docker, `rkdeveloptool`, `fastboot`,
 the USB-A to USB-A cable and your stock backup (for the Wi-Fi and Bluetooth firmware).
 
-1. Sync AOSP 17 with the Firefly-RK3288 port's pinned manifest into `~/hello-build/aosp`, and
-   clone the port into `~/hello-build/android-firefly-rk3288` (see the port's BUILD.md).
-2. Apply the patches in `android/aosp-patches/` with `git apply`, in order of their numbers:
-   `hardware-interfaces-*.patch` in `~/hello-build/aosp/hardware/interfaces`,
-   `connectivity-*.patch` in `~/hello-build/aosp/packages/modules/Connectivity`,
-   `wpa_supplicant-*.patch` in `~/hello-build/aosp/external/wpa_supplicant_8` and
-   `frameworks-base-*.patch` in `~/hello-build/aosp/frameworks/base`.
+1. Clone the Firefly-RK3288 port into `~/hello-build/android-firefly-rk3288` and check out
+   commit 6c334b8 (the one this project is built with). Sync AOSP 17 with the port's pinned
+   manifest into `~/hello-build/aosp`, as the port's `BUILD.md` describes (in `~/hello-build/aosp`,
+   with `PORT_ROOT` the port's directory):
+
+       repo init -u https://android.googlesource.com/platform/manifest -b android-17.0.0_r1 --git-lfs
+       cp "$PORT_ROOT/manifests/aosp-pinned.xml" .repo/manifests/firefly-pinned.xml
+       repo init -m firefly-pinned.xml --git-lfs
+       repo sync -c -j4 --fail-fast
+
+   The clean build of 2026-12-05 added `--depth=1` to both `repo init` and `-j12 --no-tags` to
+   `repo sync`: 24 minutes, 141 GB on disk
+   ([logs/2026-12-05-clean-rebuild.md](logs/2026-12-05-clean-rebuild.md)).
+2. `android/build-android.sh` applies the patches in `android/aosp-patches/` itself (since
+   2026-12-04); nothing to do by hand.
 3. Build the kernel: `kernel/build-test-kernel.sh --android`.
 4. Copy the device files from your backup:
    `android/extract-files.sh <backup>/system.img ~/hello-build/aosp`
@@ -157,11 +193,14 @@ it, otherwise every later boot waits for a confirmation and ends in mask ROM.
   step 2 above works again. Holding RES at power-on does the same. Both verified 2026-12-02/03.
 - If the running kernel hangs, the same watchdog resets the HELLO after about 90 s and it boots
   normally. Verified 2026-12-03 ([logs/2026-12-03-watchdog.md](logs/2026-12-03-watchdog.md)).
-- To the stock system: export the eMMC as in step 2 and write your backup back to the disk.
-  Not tested for the whole eMMC. Writing back through the export is verified for the data
-  partitions (2026-12-03: 5 GB written, read back identical, the HELLO booted with its old
-  state; [logs/2026-12-03-fresh-install.md](logs/2026-12-03-fresh-install.md)), and reading
-  the export matched the stock backup.
+- To the stock system: export the eMMC as in step 2 and write your backup back to the disk;
+  the release's `restore.sh` does exactly that with the copy `install.sh` made. Writing back
+  the whole eMMC (bootloader area included) is verified with a hello2goodbye system
+  (2026-12-06: read back identical, the HELLO started its previous system with its state
+  unchanged; [logs/2026-12-06-release-1.0.md](logs/2026-12-06-release-1.0.md)), the data
+  partitions also on 2026-12-03
+  ([logs/2026-12-03-fresh-install.md](logs/2026-12-03-fresh-install.md)); reading the export
+  matched the stock backup. Writing the stock system itself back has not been done.
 
 ## Your own firmware files
 

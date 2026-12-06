@@ -24,8 +24,14 @@ tree is one of these or one of ours.
 Status 2026-12-03: runs on the HELLO, installed on its eMMC; see
 [../docs/verification.md](../docs/verification.md). The images on the HELLO come from this
 configuration, built step by step in the author's AOSP tree (the first full build ran on
-2026-12-02 with an earlier form of `build-android.sh`). Not tested: `build-android.sh` from
-scratch on a new machine.
+2026-12-02 with an earlier form of `build-android.sh`).
+
+Verified 2026-12-05: a build from scratch on an empty disk, from public sources and these
+scripts only, gives the installed system's files, apart from build dates and the build directory
+inside FFmpeg and in build IDs ([../docs/logs/2026-12-05-clean-rebuild.md](../docs/logs/2026-12-05-clean-rebuild.md);
+the download steps are in [../docs/flashing.md](../docs/flashing.md)). A downloadable, signed
+release without any third-party files is made with `release/` (see
+[release/README.md](release/README.md)).
 
 Correction (2026-12-04): until this date `build-android.sh` did not apply `aosp-patches/`; the
 author had applied them by hand. A build with the script alone would have lacked the camera

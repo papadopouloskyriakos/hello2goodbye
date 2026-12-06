@@ -53,8 +53,10 @@ Earlier steps, verified 2026-12-02:
 2. Make a full backup first: [docs/backup.md](docs/backup.md). Every unit carries its own
    serial number, MAC addresses and calibration; your backup is the only copy.
 3. Optional: open up the stock system with [docs/stock-adb.md](docs/stock-adb.md).
-4. To install Android 17, build it and follow [docs/flashing.md](docs/flashing.md). The build
-   needs a Linux PC with about 400 GB of free disk and 32 GB of RAM or more.
+4. To install Android 17, download the release from this project's GitHub releases page and
+   run its installer on a Linux PC (it backs up the whole eMMC first), or build it yourself:
+   [docs/flashing.md](docs/flashing.md). A build needs a Linux PC with about 400 GB of free disk
+   and 24 GB of RAM with 32 GB of swap, or more.
 
 Reports from other units are welcome, especially a different board revision or stock firmware
 version. Open an issue. Do not post serial numbers, MAC addresses or Wi-Fi details.
