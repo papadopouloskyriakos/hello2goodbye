@@ -16,6 +16,19 @@ units already in people's hands can be used for video calls again.
 
 Not affiliated with Solaborate. Everything here was worked out on one unit owned by the author.
 
+## What it looks like
+
+<p align="center">
+  <img src="docs/img/home.png" alt="The home screen on the TV: the time and date, the installed video call apps (Google Meet, Jitsi Meet, Microsoft Teams, Zoom) with the remote's focus on the first, today's video meetings, a field to join with a link or code, and buttons for the browser, all apps, Settings and a light screen" width="100%">
+</p>
+
+The home screen on the TV, made for a remote control (screenshot from the author's unit at
+night: the background follows the time of day, and the screen is in dark mode). It lists the
+video call apps that are installed, the day's meetings that have a meeting link (from the
+device's Google calendar, when Google's apps are installed), and joins a meeting from a link or
+code. The call apps are
+the vendors' own Android apps; this project is not affiliated with them.
+
 ## Status
 
 Verified 2026-12-03, on one unit: **Android 17 runs on the HELLO from its own eMMC**, on a mainline
@@ -31,8 +44,11 @@ Microsoft Teams, Zoom and Jitsi Meet install and start. A Google Meet call on th
 ways ([2026-12-05-first-call-on-a-tv.md](docs/logs/2026-12-05-first-call-on-a-tv.md); the first try found
 and fixed silence after a start from cold power); the
 other apps have not made a call yet. Results per
-component: [docs/verification.md](docs/verification.md). There is no release to download yet;
-[docs/flashing.md](docs/flashing.md) explains how to build and install it yourself, and
+component: [docs/verification.md](docs/verification.md). Release 1.0 is on the
+[releases page](https://github.com/papadopouloskyriakos/hello2goodbye/releases) (verified
+2026-12-06: installed on the author's unit with its installer, checked, and the unit put back;
+[log](docs/logs/2026-12-06-release-1.0.md)). [docs/flashing.md](docs/flashing.md) explains how to
+install it or build it yourself, and
 [docs/android-port.md](docs/android-port.md) what is still missing and what was decided against.
 
 Earlier steps, verified 2026-12-02:
@@ -53,7 +69,8 @@ Earlier steps, verified 2026-12-02:
 2. Make a full backup first: [docs/backup.md](docs/backup.md). Every unit carries its own
    serial number, MAC addresses and calibration; your backup is the only copy.
 3. Optional: open up the stock system with [docs/stock-adb.md](docs/stock-adb.md).
-4. To install Android 17, download the release from this project's GitHub releases page and
+4. To install Android 17, download the release from this project's
+   [releases page](https://github.com/papadopouloskyriakos/hello2goodbye/releases) and
    run its installer on a Linux PC (it backs up the whole eMMC first), or build it yourself:
    [docs/flashing.md](docs/flashing.md). A build needs a Linux PC with about 400 GB of free disk
    and 24 GB of RAM with 32 GB of swap, or more.
